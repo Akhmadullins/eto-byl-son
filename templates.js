@@ -92,9 +92,38 @@ window.CAL_FIELDS = {
     }
   ],
   variant2: [
-    { id: "name", label: "Имя", placeholder: "Как подписать", x: pct(V2_VALUE_X, ART_W), y: pct(214 + V2_NAME_Y_NUDGE, ART_H), dy: 0.1 },
-    { id: "callup", label: "Призыв", placeholder: "01.12.24", x: pct(V2_VALUE_X, ART_W), y: pct(551 + V2_DATE_Y_NUDGE, ART_H), dy: -0.08, ...DATE_FIELD },
-    { id: "dembel", label: "Дембель", placeholder: "01.12.25", x: pct(V2_VALUE_X, ART_W), y: pct(745 + V2_DATE_Y_NUDGE, ART_H), dy: -0.08, ...DATE_FIELD }
+    {
+      id: "name",
+      label: "Имя",
+      placeholder: "Как подписать",
+      x: pct(V2_VALUE_X, ART_W),
+      y: pct(214 + V2_NAME_Y_NUDGE, ART_H),
+      dy: 0.1,
+      bold: true,
+      scale: 1.08
+    },
+    {
+      id: "callup",
+      label: "Призыв",
+      placeholder: "01.12.24",
+      x: pct(V2_VALUE_X, ART_W),
+      y: pct(551 + V2_DATE_Y_NUDGE, ART_H),
+      dy: -0.08,
+      ...DATE_FIELD,
+      scale: V2_DATE_SCALE,
+      weight: 700
+    },
+    {
+      id: "dembel",
+      label: "Дембель",
+      placeholder: "01.12.25",
+      x: pct(V2_VALUE_X, ART_W),
+      y: pct(745 + V2_DATE_Y_NUDGE, ART_H),
+      dy: -0.08,
+      ...DATE_FIELD,
+      scale: V2_DATE_SCALE,
+      weight: 700
+    }
   ]
 };
 
