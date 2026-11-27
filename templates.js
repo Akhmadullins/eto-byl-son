@@ -42,11 +42,15 @@ window.CALENDARS = [
 const ART_W = 7087;
 const ART_H = 5032;
 
+// Вар.1: одна вертикаль для значений (после «Имя:»), Y + nudge под линии под Jar Binks.
+const V1_VALUE_X = 678;
+const V1_Y_NUDGE = 54;
+
 window.CAL_FIELDS = {
   variant1: [
-    { id: "name", label: "Имя", placeholder: "Как подписать", x: pct(678, ART_W), y: pct(4212, ART_H) },
-    { id: "callup", label: "Призыв", placeholder: "01.12.24", x: pct(939, ART_W), y: pct(4549, ART_H) },
-    { id: "dembel", label: "Дембель", placeholder: "01.12.25", x: pct(743, ART_W), y: pct(4746, ART_H) }
+    { id: "name", label: "Имя", placeholder: "Как подписать", x: pct(V1_VALUE_X, ART_W), y: pct(4212 + V1_Y_NUDGE, ART_H), dy: 0.08 },
+    { id: "callup", label: "Призыв", placeholder: "01.12.24", x: pct(V1_VALUE_X, ART_W), y: pct(4549 + V1_Y_NUDGE, ART_H), dy: 0.1 },
+    { id: "dembel", label: "Дембель", placeholder: "01.12.25", x: pct(V1_VALUE_X, ART_W), y: pct(4746 + V1_Y_NUDGE, ART_H), dy: 0.1 }
   ],
   variant2: [
     { id: "name", label: "Имя", placeholder: "Как подписать", x: pct(6088, ART_W), y: pct(214, ART_H) },

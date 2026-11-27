@@ -79,7 +79,8 @@ function posterHTML(template, opts) {
   }).join("");
   const texts = fieldsOf(template).map((field) => {
     const value = draft[field.id] || "";
-    return `<div class="on-poster" style="left:${field.x}%;top:${field.y}%">${value}</div>`;
+    const shift = field.dy ? `transform:translateY(${field.dy}em);` : "";
+    return `<div class="on-poster" style="left:${field.x}%;top:${field.y}%;${shift}">${value}</div>`;
   }).join("");
   const wmClass = opts.watermark ? " wm-editor" : "";
   const mark = opts.watermark ? `<img class="wm${wmClass}" alt="" src="assets/watermark.png">` : "";
@@ -680,10 +681,12 @@ async function renderFile(order) {
   ctx.drawImage(base, 0, 0, width, height);
   await document.fonts.load('40px "Jar Binks"');
   ctx.fillStyle = ink(template);
-  ctx.font = `${width * 0.018}px "Jar Binks"`;
+  const fontPx = width * 0.018;
+  ctx.font = `${fontPx}px "Jar Binks"`;
   ctx.textBaseline = "top";
   for (const field of fieldsOf(template)) {
-    ctx.fillText(draft[field.id] || "", field.x / 100 * width, field.y / 100 * height);
+    const yShift = (field.dy || 0) * fontPx;
+    ctx.fillText(draft[field.id] || "", field.x / 100 * width, field.y / 100 * height + yShift);
   }
   const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
   const link = document.createElement("a");
