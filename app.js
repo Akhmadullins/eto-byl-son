@@ -24,6 +24,11 @@ function templateById(id) {
   return templates.find((item) => item.id === id);
 }
 
+function baseAssetSrc(id) {
+  const q = id === "v2-red" ? "?v=2" : "";
+  return `assets/${id}-base.png${q}`;
+}
+
 const PROMO_UNTIL = Date.parse("2026-12-01T00:00:00+03:00");
 const PROMO_PRICE = 349;
 const REGULAR_PRICE = 549;
@@ -178,7 +183,7 @@ function posterHTML(template, opts) {
   const mark = opts.watermark ? `<img class="wm${wmClass}" alt="" src="assets/watermark.png">` : "";
   return `<div class="poster ${template.theme}" data-id="${template.id}">
     ${photos}
-    <img class="base" alt="" src="assets/${template.id}-base.png">
+    <img class="base" alt="" src="${baseAssetSrc(template.id)}">
     ${texts}
     ${mark}
   </div>`;
@@ -1019,7 +1024,7 @@ async function renderFile(order) {
   if (saved) Object.assign(draft, saved);
   const template = templateById(order.template_id || draft.templateId);
   const base = new Image();
-  base.src = `assets/${template.id}-base.png`;
+  base.src = baseAssetSrc(template.id);
   await base.decode();
   const width = 3200;
   const height = Math.round(width * base.height / base.width);
