@@ -48,9 +48,11 @@ const V1_DATE_X = 802;
 const V1_LIFT = 28;
 const V1_RED_EXTRA_LIFT = 24;
 // Вар.2: один X для всех строк; имя чуть ниже, даты чуть выше (Jar Binks на линиях).
-const V2_VALUE_X = 6088;
-const V2_NAME_Y_NUDGE = 12;
-const V2_DATE_Y_NUDGE = -34;
+const V2_SHIFT_X = 15;
+const V2_SHIFT_Y = -15;
+const V2_VALUE_X = 6088 + V2_SHIFT_X;
+const V2_NAME_Y_NUDGE = 12 + V2_SHIFT_Y;
+const V2_DATE_Y_NUDGE = -34 + V2_SHIFT_Y;
 const V2_DATE_SCALE = 0.94 / 1.5;
 
 const DATE_FIELD = { font: "Helvetica Neue", scale: 0.94 };
