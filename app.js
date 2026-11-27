@@ -128,16 +128,33 @@ function loadLocal() {
   } catch (e) {}
 }
 
+function photoZoom(photo) {
+  return photo && photo.zoom ? photo.zoom : 1;
+}
+
+function photoStyle(photo) {
+  const x = photo.x ?? 50;
+  const y = photo.y ?? 50;
+  const z = photoZoom(photo);
+  return `object-position:${x}% ${y}%;transform:scale(${z});transform-origin:${x}% ${y}%;`;
+}
+
+function applyPhotoStyle(img, photo) {
+  if (!img || !photo) return;
+  img.style.cssText = photoStyle(photo);
+}
+
 function posterHTML(template, opts) {
   const photos = template.photos.map((slot) => {
     const photo = draft.photos[slot.id];
     const loading = photo && photo.loading;
     const inner = photo && !loading
-      ? `<img alt="" src="${photo.src}" style="object-position:${photo.x}% ${photo.y}%">`
+      ? `<img alt="" draggable="false" src="${photo.src}" style="${photoStyle(photo)}">`
       : `<em>${loading ? "Загружаю…" : opts.interactive ? "Добавить фото" : ""}</em>`;
     const tag = opts.interactive ? "button" : "div";
     const busy = loading ? " busy" : "";
-    return `<${tag} class="slot${busy}" data-slot="${slot.id}" type="button" style="left:${slot.x}%;top:${slot.y}%;width:${slot.w}%;height:${slot.h}%">${inner}</${tag}>`;
+    const ready = photo && !loading && opts.interactive ? " ready" : "";
+    return `<${tag} class="slot${busy}${ready}" data-slot="${slot.id}" type="button" style="left:${slot.x}%;top:${slot.y}%;width:${slot.w}%;height:${slot.h}%">${inner}</${tag}>`;
   }).join("");
   const texts = fieldsOf(template).map((field) => {
     const value = draft[field.id] || "";
@@ -214,9 +231,147 @@ function syncChecklist() {
 }
 
 function bindPoster(template) {
-  app.querySelectorAll("[data-slot]").forEach((slot) => {
-    slot.addEventListener("click", () => pickPhoto(template, slot.dataset.slot));
+  app.querySelectorAll("[data-slot]").forEach((slotEl) => {
+    const slotId = slotEl.dataset.slot;
+    const photo = draft.photos[slotId];
+    if (!photo || photo.loading) {
+      slotEl.addEventListener("click", () => pickPhoto(template, slotId));
+      return;
+    }
+    bindSlotAdjust(slotEl, slotId, template);
   });
+}
+
+function bindSlotAdjust(slotEl, slotId, template) {
+  const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+  const photo = () => draft.photos[slotId];
+  const img = slotEl.querySelector("img");
+  let dragging = false;
+  let pinchActive = false;
+  let startX = 0;
+  let startY = 0;
+  let startPhotoX = 0;
+  let startPhotoY = 0;
+  let pinchStartDist = 0;
+  let pinchStartZoom = 1;
+  const pointers = new Map();
+  let lastTap = 0;
+
+  const sync = () => {
+    applyPhotoStyle(img, photo());
+    saveLocal();
+  };
+
+  slotEl.addEventListener("click", (event) => {
+    if (dragging) {
+      event.preventDefault();
+      return;
+    }
+    const now = Date.now();
+    if (now - lastTap < 380) {
+      event.preventDefault();
+      pickPhoto(template, slotId);
+      return;
+    }
+    lastTap = now;
+  });
+
+  slotEl.addEventListener(
+    "wheel",
+    (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      const current = photo();
+      if (!current) return;
+      const factor = 1 - event.deltaY * 0.002;
+      current.zoom = clamp(photoZoom(current) * factor, 1, 3.2);
+      sync();
+    },
+    { passive: false }
+  );
+
+  const pointerDistance = (a, b) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+
+  slotEl.addEventListener("pointerdown", (event) => {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    pointers.set(event.pointerId, event);
+    slotEl.setPointerCapture(event.pointerId);
+
+    if (pointers.size === 2) {
+      pinchActive = true;
+      dragging = false;
+      const [a, b] = [...pointers.values()];
+      pinchStartDist = pointerDistance(a, b);
+      pinchStartZoom = photoZoom(photo());
+      slotEl.classList.add("adjusting");
+      return;
+    }
+
+    if (pointers.size === 1) {
+      dragging = true;
+      startX = event.clientX;
+      startY = event.clientY;
+      const current = photo();
+      startPhotoX = current.x ?? 50;
+      startPhotoY = current.y ?? 50;
+      slotEl.classList.add("adjusting");
+    }
+  });
+
+  slotEl.addEventListener("pointermove", (event) => {
+    if (!pointers.has(event.pointerId)) return;
+    pointers.set(event.pointerId, event);
+    const current = photo();
+    if (!current) return;
+
+    if (pointers.size >= 2) {
+      const [a, b] = [...pointers.values()];
+      const dist = pointerDistance(a, b);
+      if (pinchStartDist > 0) {
+        current.zoom = clamp(pinchStartZoom * (dist / pinchStartDist), 1, 3.2);
+        sync();
+      }
+      return;
+    }
+
+    if (!dragging) return;
+    const rect = slotEl.getBoundingClientRect();
+    const dx = event.clientX - startX;
+    const dy = event.clientY - startY;
+    current.x = clamp(startPhotoX - (dx / rect.width) * 40, 0, 100);
+    current.y = clamp(startPhotoY - (dy / rect.height) * 40, 0, 100);
+    sync();
+  });
+
+  const endPointer = (event) => {
+    pointers.delete(event.pointerId);
+    try {
+      slotEl.releasePointerCapture(event.pointerId);
+    } catch (e) {}
+
+    if (pointers.size === 1) {
+      const remaining = [...pointers.values()][0];
+      dragging = true;
+      pinchActive = false;
+      startX = remaining.clientX;
+      startY = remaining.clientY;
+      const current = photo();
+      startPhotoX = current.x ?? 50;
+      startPhotoY = current.y ?? 50;
+      return;
+    }
+
+    if (pointers.size === 0) {
+      setTimeout(() => {
+        dragging = false;
+      }, 0);
+      pinchActive = false;
+      slotEl.classList.remove("adjusting");
+    }
+  };
+
+  slotEl.addEventListener("pointerup", endPointer);
+  slotEl.addEventListener("pointercancel", endPointer);
 }
 
 function pickPhoto(template, slotId) {
@@ -231,7 +386,7 @@ function pickPhoto(template, slotId) {
     renderEditor();
     const reader = new FileReader();
     reader.onload = () => {
-      draft.photos[slotId] = { src: reader.result, x: 50, y: 50 };
+      draft.photos[slotId] = { src: reader.result, x: 50, y: 50, zoom: 1 };
       saveLocal();
       renderEditor();
     };
@@ -280,7 +435,7 @@ function renderEditor() {
   saveLocal();
   show(`<section class="editor">
     ${checklistHTML(template)}
-    <p class="hint">${template.hint || "Заполни поля ниже. На листе видно, как это ляжет. Знак на листе — только для предпросмотра."}</p>
+    <p class="hint">${template.hint || "Заполни поля ниже. На листе видно, как это ляжет. Знак на листе — только для предпросмотра."}${template.photos.length ? " Фото в рамке: тяни — сдвиг, щипок или колёсико — крупнее, двойной тап — заменить." : ""}</p>
     ${posterHTML(template, { interactive: true, watermark: true })}
   <div class="field-form">${fieldsFormHTML(template)}</div>
     <div class="actions">
@@ -743,7 +898,7 @@ async function renderFile(order) {
     ctx.save();
     roundRect(ctx, dx, dy, dw, dh, dw * 0.03);
     ctx.clip();
-    const scale = Math.max(dw / image.width, dh / image.height);
+    const scale = Math.max(dw / image.width, dh / image.height) * photoZoom(photo);
     const sw = dw / scale;
     const sh = dh / scale;
     const sx = (image.width - sw) * (photo.x / 100);
