@@ -48,12 +48,10 @@ const V1_DATE_X = 802;
 const V1_NAME_Y = 4212 + 18;
 const V1_CALLUP_Y = 4549 + 22 - 38;
 const V1_DEMBEL_Y = 4746 + 22 - 38;
-const V1_DATE_SCALE = 0.94 / 1.7;
-
 // Вар.2: один X для всех строк; имя чуть ниже, даты чуть выше (Jar Binks на линиях).
 const V2_VALUE_X = 6088;
-const V2_NAME_Y_NUDGE = 28;
-const V2_DATE_Y_NUDGE = -50;
+const V2_NAME_Y_NUDGE = 12;
+const V2_DATE_Y_NUDGE = -34;
 const V2_DATE_SCALE = 0.94 / 1.5;
 
 const DATE_FIELD = { font: "Helvetica Neue", scale: 0.94 };
@@ -78,7 +76,8 @@ window.CAL_FIELDS = {
       y: pct(V1_CALLUP_Y, ART_H),
       dy: -0.05,
       ...DATE_FIELD,
-      scale: V1_DATE_SCALE
+      scale: V2_DATE_SCALE,
+      weight: 700
     },
     {
       id: "dembel",
@@ -88,7 +87,8 @@ window.CAL_FIELDS = {
       y: pct(V1_DEMBEL_Y, ART_H),
       dy: -0.05,
       ...DATE_FIELD,
-      scale: V1_DATE_SCALE
+      scale: V2_DATE_SCALE,
+      weight: 700
     }
   ],
   variant2: [
@@ -98,7 +98,7 @@ window.CAL_FIELDS = {
       placeholder: "Как подписать",
       x: pct(V2_VALUE_X, ART_W),
       y: pct(214 + V2_NAME_Y_NUDGE, ART_H),
-      dy: 0.1,
+      dy: 0.04,
       bold: true,
       scale: 1.08
     },
@@ -108,7 +108,7 @@ window.CAL_FIELDS = {
       placeholder: "01.12.24",
       x: pct(V2_VALUE_X, ART_W),
       y: pct(551 + V2_DATE_Y_NUDGE, ART_H),
-      dy: -0.08,
+      dy: 0.02,
       ...DATE_FIELD,
       scale: V2_DATE_SCALE,
       weight: 700
@@ -119,7 +119,7 @@ window.CAL_FIELDS = {
       placeholder: "01.12.25",
       x: pct(V2_VALUE_X, ART_W),
       y: pct(745 + V2_DATE_Y_NUDGE, ART_H),
-      dy: -0.08,
+      dy: 0.02,
       ...DATE_FIELD,
       scale: V2_DATE_SCALE,
       weight: 700
