@@ -487,10 +487,14 @@ function renderPreview() {
     </div>
     <p class="price-note">После оплаты файл скачивается в кабинете (PNG под печать A2, не PDF). Чек ЮKassa придёт на почту, если в магазине включены чеки. Вопросы: <a href="mailto:${CONTACT}">${CONTACT}</a></p>
   </section>`);
-  bindPreviewCard();
-  if (isPromoActive()) startPromoTimer();
   document.querySelector("#file").addEventListener("click", () => startPay("digital"));
   document.querySelector("#print").addEventListener("click", () => askAddress());
+  try {
+    bindPreviewCard();
+  } catch (err) {
+    console.error("preview gestures", err);
+  }
+  if (isPromoActive()) startPromoTimer();
 }
 
 function bindPreviewCard() {
@@ -511,6 +515,12 @@ function bindPreviewCard() {
     curlFace.prepend(curlPhoto);
   }
 
+  const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+
+  function clampScale(next) {
+    return clamp(next, 0.85, 3.6);
+  }
+
   let panX = 0;
   let panY = 0;
   let scale = clampScale(Math.max(1.15, (draft.zoom || 135) / 100));
@@ -524,12 +534,6 @@ function bindPreviewCard() {
   let pinchStartScale = scale;
   let lastTap = 0;
   const pointers = new Map();
-
-  const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
-
-  function clampScale(next) {
-    return clamp(next, 0.85, 3.6);
-  }
 
   function pointerDistance(a, b) {
     return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
