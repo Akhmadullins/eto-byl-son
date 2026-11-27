@@ -224,6 +224,7 @@ function renderEditor() {
       err.textContent = "Сначала отметь всё в списке выше.";
       return;
     }
+    history.pushState({ dmbPreview: true }, "");
     renderPreview();
   });
 }
@@ -233,15 +234,19 @@ function renderPreview() {
   saveLocal();
   const template = templateById(draft.templateId);
   show(`<section class="preview">
-    <div class="tools">
-      <button type="button" id="out">Дальше</button>
-      <button type="button" id="in">Ближе</button>
-      <button type="button" id="back-edit">Правки</button>
-    </div>
-    <p class="zoom-hint">Потяни лист пальцем или мышью — чуть наклонится, как карточка.</p>
+    <p class="zoom-hint">Щипок или колёсико — приближение. Потяни лист — сверху загнётся, отпусти — разгладится.</p>
     <div class="zoom" id="zoom">
       <div class="zoom-stage" id="zoom-stage">
-        <div class="zoom-card" id="zoom-card">${posterHTML(template, { interactive: false, watermark: true })}</div>
+        <div class="zoom-card" id="zoom-card">
+          <div class="paper-fold-shadow" id="paper-shadow" aria-hidden="true"></div>
+          <div class="zoom-sheet" id="zoom-sheet">
+            <div class="paper-curl" id="paper-curl" aria-hidden="true">
+              <div class="paper-curl-surface"></div>
+              <div class="paper-curl-underside"></div>
+            </div>
+            ${posterHTML(template, { interactive: false, watermark: true })}
+          </div>
+        </div>
       </div>
     </div>
     <div class="actions">
@@ -250,18 +255,7 @@ function renderPreview() {
     </div>
     <p class="price-note">После оплаты файл скачивается в кабинете (PNG под печать A2, не PDF). Чек ЮKassa придёт на почту, если в магазине включены чеки. Вопросы: <a href="mailto:${CONTACT}">${CONTACT}</a></p>
   </section>`);
-  const cardUi = bindPreviewCard();
-  document.querySelector("#in").addEventListener("click", () => {
-    draft.zoom = Math.min(320, draft.zoom + 40);
-    cardUi.applyZoom();
-    saveLocal();
-  });
-  document.querySelector("#out").addEventListener("click", () => {
-    draft.zoom = Math.max(100, draft.zoom - 40);
-    cardUi.applyZoom();
-    saveLocal();
-  });
-  document.querySelector("#back-edit").addEventListener("click", renderEditor);
+  bindPreviewCard();
   document.querySelector("#file").addEventListener("click", () => startPay("digital"));
   document.querySelector("#print").addEventListener("click", () => askAddress());
 }
@@ -269,81 +263,203 @@ function renderPreview() {
 function bindPreviewCard() {
   const stage = document.querySelector("#zoom-stage");
   const card = document.querySelector("#zoom-card");
-  const poster = card && card.querySelector(".poster");
-  if (!stage || !card || !poster) return { applyZoom: () => {} };
+  const sheet = document.querySelector("#zoom-sheet");
+  const curl = document.querySelector("#paper-curl");
+  const shadow = document.querySelector("#paper-shadow");
+  if (!stage || !card || !sheet || !curl) return;
+
+  const baseImg = sheet.querySelector(".base");
+  const curlFace = curl.querySelector(".paper-curl-surface");
+  if (baseImg && curlFace && !curlFace.querySelector(".paper-curl-photo")) {
+    const curlPhoto = baseImg.cloneNode();
+    curlPhoto.className = "paper-curl-photo";
+    curlPhoto.alt = "";
+    curlFace.prepend(curlPhoto);
+  }
 
   let panX = 0;
   let panY = 0;
-  let active = false;
-  let pointerId = null;
-  let startX = 0;
-  let startY = 0;
+  let scale = clampScale(draft.zoom / 100);
+  let panning = false;
+  let pinchActive = false;
+  let dragStartX = 0;
+  let dragStartY = 0;
   let startPanX = 0;
   let startPanY = 0;
+  let pinchStartDist = 0;
+  let pinchStartScale = 1;
+  const pointers = new Map();
 
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
-  const clampPan = () => {
+  function clampScale(next) {
+    return clamp(next, 0.8, 3.4);
+  }
+
+  function pointerDistance(a, b) {
+    const dx = a.clientX - b.clientX;
+    const dy = a.clientY - b.clientY;
+    return Math.hypot(dx, dy);
+  }
+
+  function clampPan() {
     const stageRect = stage.getBoundingClientRect();
-    const cardRect = card.getBoundingClientRect();
-    const maxX = Math.max(24, (cardRect.width - stageRect.width) * 0.45 + 32);
-    const maxY = Math.max(24, (cardRect.height - stageRect.height) * 0.45 + 32);
+    const sheetRect = sheet.getBoundingClientRect();
+    const maxX = Math.max(28, (sheetRect.width - stageRect.width) * 0.48 + 24);
+    const maxY = Math.max(28, (sheetRect.height - stageRect.height) * 0.48 + 24);
     panX = clamp(panX, -maxX, maxX);
     panY = clamp(panY, -maxY, maxY);
-  };
+  }
 
-  const setTransform = (tiltX, tiltY, animate) => {
-    card.style.transition = animate ? "transform 0.5s cubic-bezier(0.22, 1, 0.36, 1)" : "none";
-    card.style.transform = `translate3d(${panX}px, ${panY}px, 0) rotateX(${tiltX}deg) rotateY(${tiltY}deg)`;
-  };
+  function saveScale() {
+    draft.zoom = Math.round(scale * 100);
+    saveLocal();
+  }
 
-  const applyZoom = () => {
-    poster.style.width = draft.zoom + "%";
-    requestAnimationFrame(clampPan);
-    setTransform(0, 0, true);
-  };
+  function foldFromDrag(dx, dy) {
+    const pull = Math.hypot(dx, dy);
+    const strength = clamp(pull / 140, 0, 1);
+    const corner = clamp(dx / 90, -1, 1);
+    const foldDeg = strength * 68;
+    let originX = "50%";
+    let twist = 0;
+    if (strength > 0.38) {
+      originX = corner < 0 ? "6%" : "94%";
+      twist = corner * strength * 22;
+    } else if (strength > 0.12) {
+      originX = `${50 + corner * 18}%`;
+      twist = corner * strength * 8;
+    }
+    const tiltY = clamp(dx * 0.04, -12, 12);
+    const tiltX = clamp(-dy * 0.035, -10, 10);
+    return { strength, foldDeg, twist, originX, tiltX, tiltY };
+  }
 
-  applyZoom();
+  function paintFold({ strength, foldDeg, twist, originX, tiltX, tiltY, animate }) {
+    const ease = animate ? "0.62s cubic-bezier(0.22, 1, 0.36, 1)" : "none";
+    curl.style.transition = animate ? `transform ${ease}, opacity 0.35s` : "none";
+    shadow.style.transition = animate ? `opacity ${ease}, height ${ease}` : "none";
+    sheet.style.transition = animate ? `transform ${ease}` : "none";
+
+    curl.style.transformOrigin = `${originX} 100%`;
+    curl.style.transform = `rotateX(${-foldDeg}deg) rotateZ(${twist}deg)`;
+    curl.style.opacity = strength > 0.04 ? String(0.35 + strength * 0.65) : "0";
+
+    shadow.style.opacity = String(strength * 0.55);
+    shadow.style.height = `${6 + strength * 22}%`;
+
+    sheet.style.transform = `translate3d(${panX}px, ${panY}px, 0) scale(${scale}) rotateX(${tiltX}deg) rotateY(${tiltY}deg)`;
+  }
+
+  function paintFlat(animate) {
+    paintFold({
+      strength: 0,
+      foldDeg: 0,
+      twist: 0,
+      originX: "50%",
+      tiltX: 0,
+      tiltY: 0,
+      animate,
+    });
+  }
+
+  paintFlat(false);
+
+  stage.addEventListener(
+    "wheel",
+    (event) => {
+      event.preventDefault();
+      const factor = 1 - event.deltaY * 0.0016;
+      scale = clampScale(scale * factor);
+      clampPan();
+      paintFlat(true);
+      saveScale();
+    },
+    { passive: false }
+  );
 
   stage.addEventListener("pointerdown", (event) => {
     if (event.pointerType === "mouse" && event.button !== 0) return;
-    active = true;
-    pointerId = event.pointerId;
-    startX = event.clientX;
-    startY = event.clientY;
-    startPanX = panX;
-    startPanY = panY;
+    pointers.set(event.pointerId, event);
     stage.setPointerCapture(event.pointerId);
-    card.classList.add("dragging");
-    setTransform(0, 0, false);
+
+    if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      pinchActive = true;
+      panning = false;
+      pinchStartDist = pointerDistance(a, b);
+      pinchStartScale = scale;
+      card.classList.add("pinching");
+      return;
+    }
+
+    if (pointers.size === 1) {
+      panning = true;
+      pinchActive = false;
+      const p = event;
+      dragStartX = p.clientX;
+      dragStartY = p.clientY;
+      startPanX = panX;
+      startPanY = panY;
+      card.classList.add("dragging");
+      paintFlat(false);
+    }
   });
 
   stage.addEventListener("pointermove", (event) => {
-    if (!active || event.pointerId !== pointerId) return;
-    const dx = event.clientX - startX;
-    const dy = event.clientY - startY;
+    if (!pointers.has(event.pointerId)) return;
+    pointers.set(event.pointerId, event);
+
+    if (pointers.size >= 2) {
+      const [a, b] = [...pointers.values()];
+      const dist = pointerDistance(a, b);
+      if (pinchStartDist > 0) {
+        scale = clampScale(pinchStartScale * (dist / pinchStartDist));
+      }
+      clampPan();
+      paintFlat(false);
+      return;
+    }
+
+    if (!panning) return;
+    const dx = event.clientX - dragStartX;
+    const dy = event.clientY - dragStartY;
     panX = startPanX + dx;
     panY = startPanY + dy;
-    const tiltY = clamp(dx * 0.055, -16, 16);
-    const tiltX = clamp(-dy * 0.055, -16, 16);
-    setTransform(tiltX, tiltY, false);
+    const fold = foldFromDrag(dx, dy);
+    paintFold({ ...fold, animate: false });
   });
 
-  const endDrag = (event) => {
-    if (!active || (event.pointerId !== undefined && event.pointerId !== pointerId)) return;
-    active = false;
-    card.classList.remove("dragging");
+  const endPointer = (event) => {
+    pointers.delete(event.pointerId);
     try {
-      stage.releasePointerCapture(pointerId);
+      stage.releasePointerCapture(event.pointerId);
     } catch (e) {}
-    clampPan();
-    setTransform(0, 0, true);
+
+    if (pointers.size === 1) {
+      const remaining = [...pointers.values()][0];
+      panning = true;
+      pinchActive = false;
+      dragStartX = remaining.clientX;
+      dragStartY = remaining.clientY;
+      startPanX = panX;
+      startPanY = panY;
+      card.classList.remove("pinching");
+      return;
+    }
+
+    if (pointers.size === 0) {
+      panning = false;
+      pinchActive = false;
+      card.classList.remove("dragging", "pinching");
+      clampPan();
+      paintFlat(true);
+      saveScale();
+    }
   };
 
-  stage.addEventListener("pointerup", endDrag);
-  stage.addEventListener("pointercancel", endDrag);
-
-  return { applyZoom };
+  stage.addEventListener("pointerup", endPointer);
+  stage.addEventListener("pointercancel", endPointer);
 }
 
 function askAddress() {
@@ -670,4 +786,7 @@ function boot() {
 
 document.querySelector("#home").addEventListener("click", renderCatalog);
 document.querySelector("#cabinet").addEventListener("click", renderCabinet);
+window.addEventListener("popstate", () => {
+  if (draft.templateId && draft.screen === "preview") renderEditor();
+});
 boot();
