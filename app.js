@@ -726,43 +726,72 @@ function askAddress() {
 
 async function startPay(kind) {
   draft.pendingKind = kind;
+  draft.screen = "auth";
   saveLocal();
   const session = await supabase.auth.getSession();
   if (!session.data.session) {
-    renderAuth();
+    renderAuth(false);
     return;
   }
+  showPayPending(kind);
   await createAndPay(kind, session.data.session);
+}
+
+function payTitle(kind) {
+  if (kind === "print") return "печать A2 · 1199 ₽";
+  return `файл · ${digitalPrice()} ₽`;
+}
+
+function showPayPending(kind) {
+  show(`<section class="sheet">
+    <h2>Оплата</h2>
+    <p class="hint">Аккаунт есть. Открываем ЮKassa: ${payTitle(kind)}.</p>
+    <p class="hint">Если окно не открылось, отключи блокировщик всплывающих окон.</p>
+  </section>`);
 }
 
 let authEmail = "";
 
 function renderAuth(otpStep) {
+  const forPay = Boolean(draft.pendingKind);
+  const payNote = forPay
+    ? `<p class="hint">Сначала короткая регистрация по почте (отдельного пароля нет). После подтверждения сразу откроется ЮKassa: <strong>${payTitle(draft.pendingKind)}</strong>.</p>`
+    : `<p class="hint">Пришлём письмо для входа в кабинет с заказами.</p>`;
+  const backPay = forPay
+    ? `<div class="actions"><button class="ghost" id="back-preview" type="button">Назад к листу</button></div>`
+  : "";
+
   if (!otpStep) {
     show(`<section class="sheet">
-      <h2>Почта</h2>
-      <p class="hint">Пришлём код из письма — введи его на следующем шаге. На эту же почту уйдёт чек от ЮKassa.</p>
+      <h2>${forPay ? "Регистрация перед оплатой" : "Вход"}</h2>
+      ${payNote}
       <label>Почта<input id="email" type="email" autocomplete="email" value="${authEmail}"></label>
       <div class="actions">
-        <button class="go" id="send-code" type="button">Получить код</button>
+        <button class="go" id="send-code" type="button">${forPay ? "Зарегистрироваться и продолжить" : "Получить код"}</button>
       </div>
+      ${backPay}
       <p class="err" id="err"></p>
     </section>`);
     document.querySelector("#send-code").addEventListener("click", sendAuthCode);
+    const back = document.querySelector("#back-preview");
+    if (back) back.addEventListener("click", renderPreview);
     return;
   }
   show(`<section class="sheet">
-    <h2>Код из письма</h2>
-    <p class="hint">Отправили на ${authEmail}. Если в письме только ссылка Sign in — нажми её, вернёшься на сайт и оплата сама продолжится. Если есть цифры — введи ниже. Загляни в «Спам», если письма нет.</p>
+    <h2>${forPay ? "Подтверди почту" : "Код из письма"}</h2>
+    <p class="hint">Отправили на ${authEmail}. ${forPay ? "После подтверждения сразу откроем ЮKassa." : ""} Если в письме только ссылка Sign in — нажми её, вернёшься на сайт${forPay ? " и оплата продолжится" : ""}. Если есть цифры — введи ниже. Загляни в «Спам», если письма нет.</p>
     <label>Код<input id="otp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8"></label>
     <div class="actions">
-      <button class="go" id="verify-code" type="button">${draft.pendingKind ? "Войти и оплатить" : "Войти в кабинет"}</button>
-      <button class="ghost" id="resend" type="button">Отправить код снова</button>
+      <button class="go" id="verify-code" type="button">${forPay ? "Подтвердить и перейти к оплате" : "Войти в кабинет"}</button>
+      <button class="ghost" id="resend" type="button">Отправить письмо снова</button>
     </div>
+    ${backPay}
     <p class="err" id="err"></p>
   </section>`);
   document.querySelector("#verify-code").addEventListener("click", verifyAuthCode);
   document.querySelector("#resend").addEventListener("click", sendAuthCode);
+  const back = document.querySelector("#back-preview");
+  if (back) back.addEventListener("click", renderPreview);
 }
 
 async function sendAuthCode() {
@@ -808,8 +837,12 @@ async function verifyAuthCode() {
     err.textContent = auth.error ? auth.error.message : "Код не подошёл.";
     return;
   }
-  if (draft.pendingKind) await createAndPay(draft.pendingKind, auth.data.session);
-  else await renderCabinet();
+  if (draft.pendingKind) {
+    showPayPending(draft.pendingKind);
+    await createAndPay(draft.pendingKind, auth.data.session);
+    return;
+  }
+  await renderCabinet();
 }
 
 async function createAndPay(kind, session) {
@@ -962,9 +995,12 @@ function paidMessage(order) {
 }
 
 async function renderCabinet() {
+  draft.pendingKind = null;
+  draft.screen = "cabinet";
+  saveLocal();
   const session = await supabase.auth.getSession();
   if (!session.data.session) {
-    renderAuth();
+    renderAuth(false);
     return;
   }
   const orders = await supabase.from("calendar_orders").select("*").order("created_at", { ascending: false });
@@ -1029,8 +1065,7 @@ async function resumeAfterMagicLink() {
   history.replaceState(null, "", location.pathname + location.search);
   if (draft.pendingKind) {
     const kind = draft.pendingKind;
-    draft.pendingKind = null;
-    saveLocal();
+    showPayPending(kind);
     await createAndPay(kind, data.session);
     return true;
   }
