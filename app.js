@@ -160,8 +160,8 @@ function posterHTML(template, opts) {
     const value = draft[field.id] || "";
     const shift = field.dy ? `transform:translateY(${field.dy}em);` : "";
     const size = field.scale ? `font-size:${(2.15 * field.scale).toFixed(2)}cqi;` : "";
-    const weight = field.bold ? "font-weight:700;" : "";
-    const stroke = field.bold ? "-webkit-text-stroke:0.028em currentColor;" : "";
+    const weight = field.weight ? `font-weight:${field.weight};` : (field.bold ? "font-weight:700;" : "");
+    const stroke = field.bold && !field.font ? "-webkit-text-stroke:0.028em currentColor;" : "";
     const family = field.font
       ? `font-family:"${field.font}",Helvetica,Arial,sans-serif;`
       : "";
@@ -921,9 +921,10 @@ async function renderFile(order) {
     const x = field.x / 100 * width;
     const y = field.y / 100 * height + (field.dy || 0) * fontPx;
     const family = field.font ? `"${field.font}",Helvetica,Arial,sans-serif` : '"Jar Binks"';
-    ctx.font = `${fontPx}px ${family}`;
+    const sansBold = field.font && (field.weight >= 600 || field.bold);
+    ctx.font = `${sansBold ? "bold " : ""}${fontPx}px ${family}`;
     ctx.fillStyle = ink(template);
-    if (field.bold) {
+    if (field.bold && !field.font) {
       ctx.lineWidth = fontPx * 0.045;
       ctx.strokeStyle = ctx.fillStyle;
       ctx.strokeText(text, x, y);

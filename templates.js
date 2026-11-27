@@ -54,6 +54,7 @@ const V1_DATE_SCALE = 0.94 / 1.7;
 const V2_VALUE_X = 6088;
 const V2_NAME_Y_NUDGE = 28;
 const V2_DATE_Y_NUDGE = -50;
+const V2_DATE_SCALE = 0.94 / 1.5;
 
 const DATE_FIELD = { font: "Helvetica Neue", scale: 0.94 };
 
