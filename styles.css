@@ -258,8 +258,20 @@ img { max-width: 100%; display: block; }
   color: var(--red);
   font-weight: 800;
 }
-.price-promo-timer strong#promo-hours {
-  font-size: 15px;
+.promo-clock {
+  display: inline-block;
+  margin-left: 2px;
+  font-family: Manrope, sans-serif;
+  font-size: 13px;
+  color: #5c554d;
+}
+.promo-clock .promo-digit {
+  font-family: "Jar Binks", cursive;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--red);
+  font-weight: 400;
+  letter-spacing: 0.02em;
 }
 
 .zoom-hint {

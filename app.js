@@ -37,8 +37,26 @@ function digitalPrice() {
   return isPromoActive() ? PROMO_PRICE : REGULAR_PRICE;
 }
 
-function promoHoursLeft() {
-  return Math.max(0, Math.ceil((PROMO_UNTIL - Date.now()) / (1000 * 60 * 60)));
+function promoMsLeft() {
+  return Math.max(0, PROMO_UNTIL - Date.now());
+}
+
+function promoTimeParts() {
+  let ms = promoMsLeft();
+  const h = Math.floor(ms / 3600000);
+  ms %= 3600000;
+  const m = Math.floor(ms / 60000);
+  ms %= 60000;
+  const s = Math.floor(ms / 1000);
+  return { h, m, s };
+}
+
+function promoClockHTML() {
+  const { h, m, s } = promoTimeParts();
+  const pad = (n) => String(n).padStart(2, "0");
+  return `<span class="promo-digit">${h}</span> ч `
+    + `<span class="promo-digit">${pad(m)}</span> м `
+    + `<span class="promo-digit">${pad(s)}</span> с`;
 }
 
 function stopPromoTimer() {
@@ -48,27 +66,26 @@ function stopPromoTimer() {
 
 function startPromoTimer() {
   stopPromoTimer();
-  const hoursEl = document.querySelector("#promo-hours");
-  if (!hoursEl) return;
+  const clockEl = document.querySelector("#promo-clock");
+  if (!clockEl) return;
   const tick = () => {
     if (!isPromoActive()) {
       stopPromoTimer();
       renderPreview();
       return;
     }
-    hoursEl.textContent = String(promoHoursLeft());
+    clockEl.innerHTML = promoClockHTML();
   };
   tick();
-  promoTimerId = setInterval(tick, 60000);
+  promoTimerId = setInterval(tick, 1000);
 }
 
 function digitalPromoStripHTML() {
   if (!isPromoActive()) return "";
-  const hours = promoHoursLeft();
   return `<div class="price-promo-strip" id="price-promo">
     <p class="price-promo-sum"><strong>${PROMO_PRICE} ₽</strong> <span>за файл</span></p>
     <p class="price-promo-after">с&nbsp;1&nbsp;декабря&nbsp;— <strong>${REGULAR_PRICE} ₽</strong></p>
-    <p class="price-promo-timer">до повышения: <strong id="promo-hours">${hours}</strong> ч</p>
+    <p class="price-promo-timer">до повышения: <span class="promo-clock" id="promo-clock">${promoClockHTML()}</span></p>
   </div>`;
 }
 
