@@ -42,9 +42,12 @@ window.CALENDARS = [
 const ART_W = 7087;
 const ART_H = 5032;
 
-// Вар.1: одна вертикаль для значений (после «Имя:»), Y + nudge под линии под Jar Binks.
-const V1_VALUE_X = 678;
-const V1_Y_NUDGE = 54;
+// Вар.1: имя — крупнее; даты в одной колонке, правее имени.
+const V1_NAME_X = 728;
+const V1_DATE_X = 762;
+const V1_NAME_Y = 4212 + 18;
+const V1_CALLUP_Y = 4549 + 22;
+const V1_DEMBEL_Y = 4746 + 22;
 
 // Вар.2: один X для всех строк; имя чуть ниже, даты чуть выше (Jar Binks на линиях).
 const V2_VALUE_X = 6088;
@@ -53,9 +56,32 @@ const V2_DATE_Y_NUDGE = -34;
 
 window.CAL_FIELDS = {
   variant1: [
-    { id: "name", label: "Имя", placeholder: "Как подписать", x: pct(V1_VALUE_X, ART_W), y: pct(4212 + V1_Y_NUDGE, ART_H), dy: 0.08 },
-    { id: "callup", label: "Призыв", placeholder: "01.12.24", x: pct(V1_VALUE_X, ART_W), y: pct(4549 + V1_Y_NUDGE, ART_H), dy: 0.1 },
-    { id: "dembel", label: "Дембель", placeholder: "01.12.25", x: pct(V1_VALUE_X, ART_W), y: pct(4746 + V1_Y_NUDGE, ART_H), dy: 0.1 }
+    {
+      id: "name",
+      label: "Имя",
+      placeholder: "Как подписать",
+      x: pct(V1_NAME_X, ART_W),
+      y: pct(V1_NAME_Y, ART_H),
+      dy: -0.06,
+      scale: 1.22,
+      bold: true
+    },
+    {
+      id: "callup",
+      label: "Призыв",
+      placeholder: "01.12.24",
+      x: pct(V1_DATE_X, ART_W),
+      y: pct(V1_CALLUP_Y, ART_H),
+      dy: -0.02
+    },
+    {
+      id: "dembel",
+      label: "Дембель",
+      placeholder: "01.12.25",
+      x: pct(V1_DATE_X, ART_W),
+      y: pct(V1_DEMBEL_Y, ART_H),
+      dy: -0.02
+    }
   ],
   variant2: [
     { id: "name", label: "Имя", placeholder: "Как подписать", x: pct(V2_VALUE_X, ART_W), y: pct(214 + V2_NAME_Y_NUDGE, ART_H), dy: 0.14 },

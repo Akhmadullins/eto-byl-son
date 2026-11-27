@@ -80,7 +80,10 @@ function posterHTML(template, opts) {
   const texts = fieldsOf(template).map((field) => {
     const value = draft[field.id] || "";
     const shift = field.dy ? `transform:translateY(${field.dy}em);` : "";
-    return `<div class="on-poster" style="left:${field.x}%;top:${field.y}%;${shift}">${value}</div>`;
+    const size = field.scale ? `font-size:${(2.15 * field.scale).toFixed(2)}cqi;` : "";
+    const weight = field.bold ? "font-weight:700;" : "";
+    const stroke = field.bold ? "-webkit-text-stroke:0.028em currentColor;" : "";
+    return `<div class="on-poster" style="left:${field.x}%;top:${field.y}%;${shift}${size}${weight}${stroke}">${value}</div>`;
   }).join("");
   const wmClass = opts.watermark ? " wm-editor" : "";
   const mark = opts.watermark ? `<img class="wm${wmClass}" alt="" src="assets/watermark.png">` : "";
@@ -681,12 +684,21 @@ async function renderFile(order) {
   ctx.drawImage(base, 0, 0, width, height);
   await document.fonts.load('40px "Jar Binks"');
   ctx.fillStyle = ink(template);
-  const fontPx = width * 0.018;
-  ctx.font = `${fontPx}px "Jar Binks"`;
+  const baseFontPx = width * 0.018;
   ctx.textBaseline = "top";
   for (const field of fieldsOf(template)) {
-    const yShift = (field.dy || 0) * fontPx;
-    ctx.fillText(draft[field.id] || "", field.x / 100 * width, field.y / 100 * height + yShift);
+    const fontPx = baseFontPx * (field.scale || 1);
+    const text = draft[field.id] || "";
+    const x = field.x / 100 * width;
+    const y = field.y / 100 * height + (field.dy || 0) * fontPx;
+    ctx.font = `${fontPx}px "Jar Binks"`;
+    ctx.fillStyle = ink(template);
+    if (field.bold) {
+      ctx.lineWidth = fontPx * 0.045;
+      ctx.strokeStyle = ctx.fillStyle;
+      ctx.strokeText(text, x, y);
+    }
+    ctx.fillText(text, x, y);
   }
   const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
   const link = document.createElement("a");
