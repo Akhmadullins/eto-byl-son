@@ -740,7 +740,7 @@ function renderAuth(otpStep) {
   if (!otpStep) {
     show(`<section class="sheet">
       <h2>Почта</h2>
-      <p class="hint">Пришлём код. На эту же почту уйдёт чек от ЮKassa, здесь останется заказ.</p>
+      <p class="hint">Пришлём код из письма — введи его на следующем шаге. На эту же почту уйдёт чек от ЮKassa.</p>
       <label>Почта<input id="email" type="email" autocomplete="email" value="${authEmail}"></label>
       <div class="actions">
         <button class="go" id="send-code" type="button">Получить код</button>
@@ -778,7 +778,10 @@ async function sendAuthCode() {
   err.textContent = "Отправляем код.";
   const sent = await supabase.auth.signInWithOtp({
     email,
-    options: { shouldCreateUser: true },
+    options: {
+      shouldCreateUser: true,
+      emailRedirectTo: window.CAL_CONFIG.authRedirect,
+    },
   });
   if (button) button.disabled = false;
   if (sent.error) {
@@ -1016,8 +1019,9 @@ async function resume(orderId) {
   document.querySelector("#cab").addEventListener("click", renderCabinet);
 }
 
-function boot() {
+async function boot() {
   loadLocal();
+  await supabase.auth.getSession();
   const returned = new URLSearchParams(location.search).get("order");
   if (returned) {
     history.replaceState(null, "", location.pathname);
