@@ -44,10 +44,11 @@ const ART_H = 5032;
 
 // Вар.1: имя — крупнее; даты в одной колонке, правее имени.
 const V1_NAME_X = 728;
-const V1_DATE_X = 762;
+const V1_DATE_X = 802;
 const V1_NAME_Y = 4212 + 18;
-const V1_CALLUP_Y = 4549 + 22;
-const V1_DEMBEL_Y = 4746 + 22;
+const V1_CALLUP_Y = 4549 + 22 - 38;
+const V1_DEMBEL_Y = 4746 + 22 - 38;
+const V1_DATE_SCALE = 0.94 / 1.7;
 
 // Вар.2: один X для всех строк; имя чуть ниже, даты чуть выше (Jar Binks на линиях).
 const V2_VALUE_X = 6088;
@@ -74,8 +75,9 @@ window.CAL_FIELDS = {
       placeholder: "01.12.24",
       x: pct(V1_DATE_X, ART_W),
       y: pct(V1_CALLUP_Y, ART_H),
-      dy: -0.02,
-      ...DATE_FIELD
+      dy: -0.05,
+      ...DATE_FIELD,
+      scale: V1_DATE_SCALE
     },
     {
       id: "dembel",
@@ -83,8 +85,9 @@ window.CAL_FIELDS = {
       placeholder: "01.12.25",
       x: pct(V1_DATE_X, ART_W),
       y: pct(V1_DEMBEL_Y, ART_H),
-      dy: -0.02,
-      ...DATE_FIELD
+      dy: -0.05,
+      ...DATE_FIELD,
+      scale: V1_DATE_SCALE
     }
   ],
   variant2: [
