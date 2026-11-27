@@ -38,15 +38,23 @@ window.CALENDARS = [
   }
 ];
 
+// Позиции: X/Y из замеров ÷ артборд 7087×5032 (W×H листа в PNG; в Фигме часто пишут W5032 H7087).
+const ART_W = 7087;
+const ART_H = 5032;
+
 window.CAL_FIELDS = {
   variant1: [
-    { id: "name", label: "Имя", placeholder: "Как подписать", x: 4.78, y: 41.85, w: 18 },
-    { id: "callup", label: "Призыв", placeholder: "01.12.24", x: 6.63, y: 45.2, w: 16 },
-    { id: "dembel", label: "Дембель", placeholder: "01.12.25", x: 5.24, y: 47.16, w: 16 }
+    { id: "name", label: "Имя", placeholder: "Как подписать", x: pct(678, ART_W), y: pct(4212, ART_H) },
+    { id: "callup", label: "Призыв", placeholder: "01.12.24", x: pct(939, ART_W), y: pct(4549, ART_H) },
+    { id: "dembel", label: "Дембель", placeholder: "01.12.25", x: pct(743, ART_W), y: pct(4746, ART_H) }
   ],
   variant2: [
-    { id: "name", label: "Имя", placeholder: "Как подписать", x: 42.95, y: 2.13, w: 12 },
-    { id: "callup", label: "Призыв", placeholder: "01.12.24", x: 44.13, y: 5.48, w: 11 },
-    { id: "dembel", label: "Дембель", placeholder: "01.12.25", x: 44.16, y: 7.4, w: 11 }
+    { id: "name", label: "Имя", placeholder: "Как подписать", x: pct(6088, ART_W), y: pct(214, ART_H) },
+    { id: "callup", label: "Призыв", placeholder: "01.12.24", x: pct(6255, ART_W), y: pct(551, ART_H) },
+    { id: "dembel", label: "Дембель", placeholder: "01.12.25", x: pct(6259, ART_W), y: pct(745, ART_H) }
   ]
 };
+
+function pct(px, base) {
+  return Math.round((px / base) * 10000) / 100;
+}

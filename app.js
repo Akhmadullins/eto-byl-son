@@ -79,7 +79,7 @@ function posterHTML(template, opts) {
   }).join("");
   const texts = fieldsOf(template).map((field) => {
     const value = draft[field.id] || "";
-    return `<div class="on-poster" style="left:${field.x}%;top:${field.y}%;width:${field.w}%">${value}</div>`;
+    return `<div class="on-poster" style="left:${field.x}%;top:${field.y}%">${value}</div>`;
   }).join("");
   const wmClass = opts.watermark ? " wm-editor" : "";
   const mark = opts.watermark ? `<img class="wm${wmClass}" alt="" src="assets/watermark.png">` : "";
