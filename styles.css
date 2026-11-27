@@ -89,6 +89,64 @@ img { max-width: 100%; display: block; }
 
 .editor, .preview, .sheet, .orders { padding: 8px 16px 28px; }
 .hint { margin: 8px 0 12px; color: #6f675e; font-size: 14px; line-height: 1.4; }
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+.steps li {
+  font-size: 14px;
+  line-height: 1.35;
+  padding-left: 22px;
+  position: relative;
+  color: #6f675e;
+}
+.steps li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.45em;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid #d0c4b6;
+}
+.steps li.done { color: var(--ink); font-weight: 560; }
+.steps li.done::before { border-color: var(--red); background: var(--red); }
+.field-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.field-form label {
+  font-size: 13px;
+  font-weight: 700;
+}
+.field-form input {
+  width: 100%;
+  margin-top: 4px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: #fff;
+}
+.slot.busy::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(247, 244, 239, 0.72);
+  backdrop-filter: blur(1px);
+}
+.slot.busy em { display: none; }
+.poster .wm-editor { opacity: 0.58; }
+.contact { margin-top: 10px; font-size: 14px; }
+.contact a { color: var(--red); }
 .poster {
   position: relative;
   width: 100%;
@@ -136,6 +194,7 @@ img { max-width: 100%; display: block; }
   font-size: 2.15cqi;
   line-height: 1;
   color: var(--red);
+  pointer-events: none;
 }
 .poster.dark .on-poster { color: white; }
 .poster.dark .slot em { color: white; }
@@ -148,6 +207,7 @@ img { max-width: 100%; display: block; }
   border: 0;
   font-weight: 700;
 }
+.go:disabled { opacity: 0.45; }
 .go { background: #f0d2a4; color: #24180d; }
 .ghost { background: white; border: 1px solid var(--line); }
 .price-note { margin: 8px 0 0; font-size: 13px; color: #6f675e; }

@@ -1,11 +1,14 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.86.0/+esm";
 
+const CONTACT = "wshp.no1@gmail.com";
+const DRAFT_KEY = "dmb-cal-draft";
 const supabase = createClient(window.CAL_CONFIG.supabaseUrl, window.CAL_CONFIG.anonKey);
 const app = document.querySelector("#app");
 const templates = window.CALENDARS;
 
 const draft = {
   templateId: null,
+  screen: "catalog",
   name: "",
   callup: "",
   dembel: "",
@@ -14,6 +17,7 @@ const draft = {
   address: "",
   phone: "",
   zoom: 165,
+  pendingKind: null,
 };
 
 function templateById(id) {
@@ -36,23 +40,49 @@ function show(html) {
   app.innerHTML = html;
 }
 
+function saveLocal() {
+  try {
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({
+      templateId: draft.templateId,
+      screen: draft.screen,
+      name: draft.name,
+      callup: draft.callup,
+      dembel: draft.dembel,
+      city: draft.city,
+      address: draft.address,
+      phone: draft.phone,
+      zoom: draft.zoom,
+      photos: draft.photos,
+    }));
+  } catch (e) {}
+}
+
+function loadLocal() {
+  try {
+    const raw = localStorage.getItem(DRAFT_KEY);
+    if (!raw) return;
+    const data = JSON.parse(raw);
+    Object.assign(draft, data);
+  } catch (e) {}
+}
+
 function posterHTML(template, opts) {
   const photos = template.photos.map((slot) => {
     const photo = draft.photos[slot.id];
-    const inner = photo
+    const loading = photo && photo.loading;
+    const inner = photo && !loading
       ? `<img alt="" src="${photo.src}" style="object-position:${photo.x}% ${photo.y}%">`
-      : `<em>${opts.interactive ? "Фото" : ""}</em>`;
+      : `<em>${loading ? "Загружаю…" : opts.interactive ? "Добавить фото" : ""}</em>`;
     const tag = opts.interactive ? "button" : "div";
-    return `<${tag} class="slot" data-slot="${slot.id}" type="button" style="left:${slot.x}%;top:${slot.y}%;width:${slot.w}%;height:${slot.h}%">${inner}</${tag}>`;
+    const busy = loading ? " busy" : "";
+    return `<${tag} class="slot${busy}" data-slot="${slot.id}" type="button" style="left:${slot.x}%;top:${slot.y}%;width:${slot.w}%;height:${slot.h}%">${inner}</${tag}>`;
   }).join("");
   const texts = fieldsOf(template).map((field) => {
     const value = draft[field.id] || "";
-    if (!opts.interactive) {
-      return `<div class="on-poster" style="left:${field.x}%;top:${field.y}%;width:${field.w}%">${value}</div>`;
-    }
-    return `<input class="on-poster" data-field="${field.id}" aria-label="${field.id}" style="left:${field.x}%;top:${field.y}%;width:${field.w}%" placeholder="${field.placeholder}" value="${value.replace(/"/g, "&quot;")}">`;
+    return `<div class="on-poster" style="left:${field.x}%;top:${field.y}%;width:${field.w}%">${value}</div>`;
   }).join("");
-  const mark = opts.watermark ? `<img class="wm" alt="" src="assets/watermark.png">` : "";
+  const wmClass = opts.watermark ? " wm-editor" : "";
+  const mark = opts.watermark ? `<img class="wm${wmClass}" alt="" src="assets/watermark.png">` : "";
   return `<div class="poster ${template.theme}" data-id="${template.id}">
     ${photos}
     <img class="base" alt="" src="assets/${template.id}-base.png">
@@ -61,12 +91,57 @@ function posterHTML(template, opts) {
   </div>`;
 }
 
-function bindPoster(template) {
+function checklistHTML(template) {
+  const need = [
+    { ok: Boolean(draft.name), text: "Имя" },
+    { ok: Boolean(draft.callup), text: "Дата призыва" },
+    { ok: Boolean(draft.dembel), text: "Дата дембеля" },
+  ];
+  if (template.photos.length) {
+    template.photos.forEach((slot, index) => {
+      need.push({ ok: Boolean(draft.photos[slot.id] && !draft.photos[slot.id].loading), text: "Фото " + (index + 1) });
+    });
+  }
+  return `<ul class="steps">${need.map((item) => `<li class="${item.ok ? "done" : ""}">${item.text}</li>`).join("")}</ul>`;
+}
+
+function fieldsFormHTML(template) {
+  return fieldsOf(template).map((field) => `
+    <label>${field.label}
+      <input data-field="${field.id}" placeholder="${field.placeholder}" value="${(draft[field.id] || "").replace(/"/g, "&quot;")}">
+    </label>`).join("");
+}
+
+function bindFields() {
   app.querySelectorAll("[data-field]").forEach((input) => {
     input.addEventListener("input", () => {
       draft[input.dataset.field] = input.value;
+      saveLocal();
+      syncPosterText();
+      syncChecklist();
     });
   });
+}
+
+function syncPosterText() {
+  const template = templateById(draft.templateId);
+  if (!template) return;
+  const nodes = [...app.querySelectorAll(".on-poster")];
+  fieldsOf(template).forEach((field, index) => {
+    if (nodes[index]) nodes[index].textContent = draft[field.id] || "";
+  });
+}
+
+function syncChecklist() {
+  const template = templateById(draft.templateId);
+  const list = app.querySelector(".steps");
+  if (!list || !template) return;
+  list.outerHTML = checklistHTML(template);
+  const look = document.querySelector("#look");
+  if (look) look.disabled = !editorReady(template);
+}
+
+function bindPoster(template) {
   app.querySelectorAll("[data-slot]").forEach((slot) => {
     slot.addEventListener("click", () => pickPhoto(template, slot.dataset.slot));
   });
@@ -79,9 +154,18 @@ function pickPhoto(template, slotId) {
   input.addEventListener("change", () => {
     const file = input.files && input.files[0];
     if (!file) return;
+    draft.photos[slotId] = { loading: true };
+    saveLocal();
+    renderEditor();
     const reader = new FileReader();
     reader.onload = () => {
       draft.photos[slotId] = { src: reader.result, x: 50, y: 50 };
+      saveLocal();
+      renderEditor();
+    };
+    reader.onerror = () => {
+      delete draft.photos[slotId];
+      saveLocal();
       renderEditor();
     };
     reader.readAsDataURL(file);
@@ -90,10 +174,9 @@ function pickPhoto(template, slotId) {
 }
 
 function renderCatalog() {
-  const groups = [
-    ["variant1", "Вариант 1"],
-    ["variant2", "Вариант 2"],
-  ];
+  draft.screen = "catalog";
+  saveLocal();
+  const groups = [["variant1", "Вариант 1"], ["variant2", "Вариант 2"]];
   const rows = groups.map(([group, title]) => {
     const cards = templates.filter((item) => item.group === group).map((item) => `
       <button class="card" data-open="${item.id}">
@@ -106,32 +189,39 @@ function renderCatalog() {
   app.querySelectorAll("[data-open]").forEach((card) => {
     card.addEventListener("click", () => {
       draft.templateId = card.dataset.open;
+      draft.photos = {};
+      saveLocal();
       renderEditor();
     });
   });
 }
 
+function editorReady(template) {
+  const missingPhoto = template.photos.some((slot) => !draft.photos[slot.id] || draft.photos[slot.id].loading);
+  return draft.name && draft.callup && draft.dembel && !missingPhoto;
+}
+
 function renderEditor() {
   const template = templateById(draft.templateId);
   if (!template) return renderCatalog();
+  draft.screen = "editor";
+  saveLocal();
   show(`<section class="editor">
-    <p class="hint">${template.hint || "Нажми на линии и впиши имя, дату призыва и дату дембеля."}</p>
-    ${posterHTML(template, { interactive: true, watermark: false })}
+    ${checklistHTML(template)}
+    <p class="hint">${template.hint || "Заполни поля ниже. На листе видно, как это ляжет. Знак на листе — только для предпросмотра."}</p>
+    ${posterHTML(template, { interactive: true, watermark: true })}
+  <div class="field-form">${fieldsFormHTML(template)}</div>
     <div class="actions">
-      <button class="go" id="look" type="button">Посмотреть как выглядит</button>
+      <button class="go" id="look" type="button" ${editorReady(template) ? "" : "disabled"}>Посмотреть крупно</button>
     </div>
     <p class="err" id="err"></p>
   </section>`);
   bindPoster(template);
+  bindFields();
   document.querySelector("#look").addEventListener("click", () => {
-    const missingPhoto = template.photos.some((slot) => !draft.photos[slot.id]);
     const err = document.querySelector("#err");
-    if (!draft.name || !draft.callup || !draft.dembel) {
-      err.textContent = "Нужны имя, дата призыва и дата дембеля.";
-      return;
-    }
-    if (missingPhoto) {
-      err.textContent = "Поставь фото в серые окна.";
+    if (!editorReady(template)) {
+      err.textContent = "Сначала отметь всё в списке выше.";
       return;
     }
     renderPreview();
@@ -139,33 +229,35 @@ function renderEditor() {
 }
 
 function renderPreview() {
+  draft.screen = "preview";
+  saveLocal();
   const template = templateById(draft.templateId);
   show(`<section class="preview">
     <div class="tools">
       <button type="button" id="out">Дальше</button>
       <button type="button" id="in">Ближе</button>
-      <button type="button" id="turn">Повернуть</button>
+      <button type="button" id="back-edit">Правки</button>
     </div>
     <div class="zoom" id="zoom">${posterHTML(template, { interactive: false, watermark: true })}</div>
     <div class="actions">
       <button class="go" id="file" type="button">Скачать без водяного знака · ${digitalPrice()} ₽</button>
       <button class="ghost" id="print" type="button">Заказать печать A2 · 1199 ₽</button>
     </div>
-    <p class="price-note">Файл до 1 декабря стоит 349 ₽, потом 549 ₽. Доставку печати посчитаем по адресу и напишем на почту. В окне выбора знака нет, здесь он лежит поверх листа.</p>
+    <p class="price-note">После оплаты файл скачивается в кабинете (PNG под печать A2, не PDF). Чек ЮKassa придёт на почту, если в магазине включены чеки. Вопросы: <a href="mailto:${CONTACT}">${CONTACT}</a></p>
   </section>`);
   const poster = app.querySelector(".poster");
   const applyZoom = () => { poster.style.width = draft.zoom + "%"; };
   applyZoom();
-  document.querySelector("#in").addEventListener("click", () => { draft.zoom = Math.min(320, draft.zoom + 40); applyZoom(); });
-  document.querySelector("#out").addEventListener("click", () => { draft.zoom = Math.max(100, draft.zoom - 40); applyZoom(); });
-  document.querySelector("#turn").addEventListener("click", () => {
-    poster.style.transform = poster.style.transform ? "" : "rotate(90deg)";
-  });
+  document.querySelector("#in").addEventListener("click", () => { draft.zoom = Math.min(320, draft.zoom + 40); applyZoom(); saveLocal(); });
+  document.querySelector("#out").addEventListener("click", () => { draft.zoom = Math.max(100, draft.zoom - 40); applyZoom(); saveLocal(); });
+  document.querySelector("#back-edit").addEventListener("click", renderEditor);
   document.querySelector("#file").addEventListener("click", () => startPay("digital"));
   document.querySelector("#print").addEventListener("click", () => askAddress());
 }
 
 function askAddress() {
+  draft.screen = "address";
+  saveLocal();
   show(`<section class="sheet">
     <h2>Куда везти A2</h2>
     <label>Город<input id="city" value="${draft.city}"></label>
@@ -173,16 +265,17 @@ function askAddress() {
     <label>Телефон<input id="phone" value="${draft.phone}" inputmode="tel"></label>
     <div class="actions">
       <button class="go" id="ship" type="button">Дальше к оплате · 1199 ₽</button>
-      <button class="ghost" id="back" type="button">Назад к листу</button>
+      <button class="ghost" id="back" type="button">Назад</button>
     </div>
     <p class="err" id="err"></p>
-    <p class="price-note">1199 ₽ за печать листа. Доставка сверху, сумму напишем на почту перед отправкой.</p>
+    <p class="price-note">1199 ₽ — печать. Доставку посчитаем и напишем на твою почту. Я вижу заказ в базе и связываюсь сам, если нужно уточнить адрес.</p>
   </section>`);
   document.querySelector("#back").addEventListener("click", renderPreview);
   document.querySelector("#ship").addEventListener("click", () => {
     draft.city = document.querySelector("#city").value.trim();
     draft.address = document.querySelector("#address").value.trim();
     draft.phone = document.querySelector("#phone").value.trim();
+    saveLocal();
     if (!draft.city || !draft.address || !draft.phone) {
       document.querySelector("#err").textContent = "Нужны город, адрес и телефон.";
       return;
@@ -192,9 +285,10 @@ function askAddress() {
 }
 
 async function startPay(kind) {
+  draft.pendingKind = kind;
+  saveLocal();
   const session = await supabase.auth.getSession();
   if (!session.data.session) {
-    draft.pendingKind = kind;
     renderAuth();
     return;
   }
@@ -203,12 +297,12 @@ async function startPay(kind) {
 
 function renderAuth() {
   show(`<section class="sheet">
-    <h2>Почта</h2>
-    <p class="hint">Так заказ останется в кабинете. Пароль придумаешь сейчас, письмо подтверждать не нужно.</p>
+    <h2>Почта для кабинета</h2>
+    <p class="hint">Сюда придёт чек от ЮKassa. Здесь же останется заказ и кнопка скачать файл.</p>
     <label>Почта<input id="email" type="email" autocomplete="email"></label>
     <label>Пароль<input id="password" type="password" autocomplete="new-password"></label>
     <div class="actions">
-      <button class="go" id="enter" type="button">Продолжить</button>
+      <button class="go" id="enter" type="button">К оплате</button>
     </div>
     <p class="err" id="err"></p>
   </section>`);
@@ -221,11 +315,9 @@ function renderAuth() {
       return;
     }
     let auth = await supabase.auth.signInWithPassword({ email, password });
-    if (auth.error) {
-      auth = await supabase.auth.signUp({ email, password });
-    }
+    if (auth.error) auth = await supabase.auth.signUp({ email, password });
     if (auth.error || !auth.data.session) {
-      err.textContent = auth.error ? auth.error.message : "Не вышло войти. Напиши другой пароль, если почта уже занята.";
+      err.textContent = auth.error ? auth.error.message : "Не вышло войти.";
       return;
     }
     await createAndPay(draft.pendingKind, auth.data.session);
@@ -283,7 +375,7 @@ async function saveDraft(orderId) {
   const database = await db();
   await new Promise((resolve, reject) => {
     const tx = database.transaction("drafts", "readwrite");
-    tx.objectStore("drafts").put(draft, orderId);
+    tx.objectStore("drafts").put({ ...draft }, orderId);
     tx.oncomplete = resolve;
     tx.onerror = () => reject(tx.error);
   });
@@ -314,7 +406,7 @@ async function renderFile(order) {
   const ctx = canvas.getContext("2d");
   for (const slot of template.photos) {
     const photo = draft.photos[slot.id];
-    if (!photo) continue;
+    if (!photo || photo.loading) continue;
     const image = new Image();
     image.src = photo.src;
     await image.decode();
@@ -358,10 +450,16 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
+function paidMessage(order) {
+  if (order.kind === "print") {
+    return `Печать A2 оплачена. Мы напишем на ${order.email} по доставке. Вопросы: ${CONTACT}`;
+  }
+  return `Файл готов. Нажми «Скачать» — это PNG без знака, под печать A2. Чек ЮKassa уйдёт на ${order.email}.`;
+}
+
 async function renderCabinet() {
   const session = await supabase.auth.getSession();
   if (!session.data.session) {
-    draft.pendingKind = null;
     renderAuth();
     return;
   }
@@ -372,16 +470,26 @@ async function renderCabinet() {
     const file = paid && order.kind === "digital"
       ? `<button class="ghost" data-file="${order.id}" type="button">Скачать файл</button>`
       : "";
+  const note = paid ? `<p class="hint">${paidMessage(order)}</p>` : "";
     return `<article>
       <strong>${template ? template.title : order.template_id}</strong>
       <p>${order.kind === "print" ? "Печать A2" : "Файл"} · ${order.amount} ₽ · ${paid ? "оплачен" : "ждёт оплату"}</p>
       <p>${order.person_name || ""} · ${order.callup || ""} – ${order.dembel || ""}</p>
-      ${order.address ? `<p>${order.city}, ${order.address}</p>` : ""}
+      ${order.address ? `<p>${order.city}, ${order.address}, ${order.phone}</p>` : ""}
+      ${note}
       ${file}
     </article>`;
   }).join("") || `<p class="hint">Заказов пока нет.</p>`;
-  show(`<section class="orders"><h2>Кабинет</h2>${cards}<div class="actions"><button class="go" id="more" type="button">Сделать ещё один</button></div></section>`);
-  document.querySelector("#more").addEventListener("click", renderCatalog);
+  show(`<section class="orders"><h2>Кабинет</h2>
+    <p class="contact">Почта для связи: <a href="mailto:${CONTACT}">${CONTACT}</a></p>
+    ${cards}
+    <div class="actions"><button class="go" id="more" type="button">Сделать ещё один</button></div>
+  </section>`);
+  document.querySelector("#more").addEventListener("click", () => {
+    draft.templateId = null;
+    draft.photos = {};
+    renderCatalog();
+  });
   app.querySelectorAll("[data-file]").forEach((button) => {
     button.addEventListener("click", async () => {
       const order = (orders.data || []).find((item) => item.id === button.dataset.file);
@@ -394,8 +502,14 @@ async function resume(orderId) {
   for (let attempt = 0; attempt < 8; attempt++) {
     const order = await supabase.from("calendar_orders").select("*").eq("id", orderId).maybeSingle();
     if (order.data && order.data.status === "paid") {
-      if (order.data.kind === "digital") await renderFile(order.data);
-      await renderCabinet();
+      if (order.data.kind === "digital") {
+        show(`<section class="sheet"><p class="hint">${paidMessage(order.data)}</p><button class="go" id="dl" type="button">Скачать файл</button><button class="ghost" id="cab" type="button">В кабинет</button></section>`);
+        document.querySelector("#dl").addEventListener("click", () => renderFile(order.data));
+        document.querySelector("#cab").addEventListener("click", renderCabinet);
+        return;
+      }
+      show(`<section class="sheet"><p class="hint">${paidMessage(order.data)}</p><button class="go" id="cab" type="button">В кабинет</button></section>`);
+      document.querySelector("#cab").addEventListener("click", renderCabinet);
       return;
     }
     await new Promise((resolve) => setTimeout(resolve, 1500));
@@ -404,13 +518,20 @@ async function resume(orderId) {
   document.querySelector("#cab").addEventListener("click", renderCabinet);
 }
 
+function boot() {
+  loadLocal();
+  const returned = new URLSearchParams(location.search).get("order");
+  if (returned) {
+    history.replaceState(null, "", location.pathname);
+    resume(returned);
+    return;
+  }
+  if (draft.templateId && draft.screen === "preview") renderPreview();
+  else if (draft.templateId && draft.screen === "address") askAddress();
+  else if (draft.templateId) renderEditor();
+  else renderCatalog();
+}
+
 document.querySelector("#home").addEventListener("click", renderCatalog);
 document.querySelector("#cabinet").addEventListener("click", renderCabinet);
-
-const returned = new URLSearchParams(location.search).get("order");
-if (returned) {
-  history.replaceState(null, "", location.pathname);
-  resume(returned);
-} else {
-  renderCatalog();
-}
+boot();
