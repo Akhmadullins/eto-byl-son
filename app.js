@@ -256,6 +256,7 @@ function bindSlotAdjust(slotEl, slotId, template) {
   let pinchStartZoom = 1;
   const pointers = new Map();
   let lastTap = 0;
+  let didDrag = false;
 
   const sync = () => {
     applyPhotoStyle(img, photo());
@@ -263,8 +264,9 @@ function bindSlotAdjust(slotEl, slotId, template) {
   };
 
   slotEl.addEventListener("click", (event) => {
-    if (dragging) {
+    if (dragging || didDrag) {
       event.preventDefault();
+      didDrag = false;
       return;
     }
     const now = Date.now();
@@ -338,6 +340,7 @@ function bindSlotAdjust(slotEl, slotId, template) {
     const rect = slotEl.getBoundingClientRect();
     const dx = event.clientX - startX;
     const dy = event.clientY - startY;
+    if (Math.abs(dx) > 4 || Math.abs(dy) > 4) didDrag = true;
     current.x = clamp(startPhotoX - (dx / rect.width) * 40, 0, 100);
     current.y = clamp(startPhotoY - (dy / rect.height) * 40, 0, 100);
     sync();
