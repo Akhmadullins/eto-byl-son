@@ -752,7 +752,7 @@ function renderAuth(otpStep) {
   }
   show(`<section class="sheet">
     <h2>Код из письма</h2>
-    <p class="hint">Отправили на ${authEmail}. Если письма нет, загляни в «Спам».</p>
+    <p class="hint">Отправили на ${authEmail}. Если в письме только ссылка Sign in — нажми её, вернёшься на сайт и оплата сама продолжится. Если есть цифры — введи ниже. Загляни в «Спам», если письма нет.</p>
     <label>Код<input id="otp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8"></label>
     <div class="actions">
       <button class="go" id="verify-code" type="button">${draft.pendingKind ? "Войти и оплатить" : "Войти в кабинет"}</button>
@@ -846,6 +846,8 @@ async function createAndPay(kind, session) {
     show(`<section class="sheet"><p class="err">${data.message || "Оплата не открылась"}</p></section>`);
     return;
   }
+  draft.pendingKind = null;
+  saveLocal();
   location.href = data.confirmation_url;
 }
 
@@ -1019,9 +1021,26 @@ async function resume(orderId) {
   document.querySelector("#cab").addEventListener("click", renderCabinet);
 }
 
+async function resumeAfterMagicLink() {
+  if (!location.hash.includes("access_token")) return false;
+  const { data } = await supabase.auth.getSession();
+  if (!data.session) return false;
+  history.replaceState(null, "", location.pathname + location.search);
+  if (draft.pendingKind) {
+    const kind = draft.pendingKind;
+    draft.pendingKind = null;
+    saveLocal();
+    await createAndPay(kind, data.session);
+    return true;
+  }
+  await renderCabinet();
+  return true;
+}
+
 async function boot() {
   loadLocal();
   await supabase.auth.getSession();
+  if (await resumeAfterMagicLink()) return;
   const returned = new URLSearchParams(location.search).get("order");
   if (returned) {
     history.replaceState(null, "", location.pathname);
