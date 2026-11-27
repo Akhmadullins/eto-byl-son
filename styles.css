@@ -309,6 +309,8 @@ img { max-width: 100%; display: block; }
   cursor: grab;
   user-select: none;
   -webkit-user-select: none;
+  pointer-events: auto;
+  touch-action: none;
 }
 .zoom-stage:active { cursor: grabbing; }
 .zoom-card {
@@ -325,7 +327,12 @@ img { max-width: 100%; display: block; }
   position: relative;
   width: 100%;
   transform-style: preserve-3d;
+  transform-origin: 50% 50%;
   will-change: transform;
+}
+.zoom .poster,
+.zoom .poster * {
+  pointer-events: none;
 }
 .paper-fold-shadow {
   position: absolute;
