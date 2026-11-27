@@ -149,8 +149,11 @@ function posterHTML(template, opts) {
   const photos = template.photos.map((slot) => {
     const photo = draft.photos[slot.id];
     const loading = photo && photo.loading;
+    const bleed = template.theme === "dark"
+      ? "position:absolute;left:-5%;top:-5%;width:110%;height:110%;max-width:none;"
+      : "";
     const inner = photo && !loading
-      ? `<img alt="" draggable="false" src="${photo.src}" style="${photoStyle(photo)}">`
+      ? `<img alt="" draggable="false" src="${photo.src}" style="${bleed}${photoStyle(photo)}">`
       : `<em>${loading ? "Загружаю…" : opts.interactive ? "Добавить фото" : ""}</em>`;
     const tag = opts.interactive ? "button" : "div";
     const busy = loading ? " busy" : "";
@@ -1030,12 +1033,18 @@ async function renderFile(order) {
     const image = new Image();
     image.src = photo.src;
     await image.decode();
-    const dx = slot.x / 100 * width;
-    const dy = slot.y / 100 * height;
-    const dw = slot.w / 100 * width;
-    const dh = slot.h / 100 * height;
+    const pad = template.id === "v2-red" ? 0.022 : 0;
+    let dx = slot.x / 100 * width;
+    let dy = slot.y / 100 * height;
+    let dw = slot.w / 100 * width;
+    let dh = slot.h / 100 * height;
+    dx -= dw * pad;
+    dy -= dh * pad;
+    dw *= 1 + pad * 2;
+    dh *= 1 + pad * 2;
+    const corner = template.id === "v2-red" ? dw * 0.041 : dw * 0.03;
     ctx.save();
-    roundRect(ctx, dx, dy, dw, dh, dw * 0.03);
+    roundRect(ctx, dx, dy, dw, dh, corner);
     ctx.clip();
     const scale = Math.max(dw / image.width, dh / image.height) * photoZoom(photo);
     const sw = dw / scale;
