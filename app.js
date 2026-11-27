@@ -295,33 +295,78 @@ async function startPay(kind) {
   await createAndPay(kind, session.data.session);
 }
 
-function renderAuth() {
+let authEmail = "";
+
+function renderAuth(otpStep) {
+  if (!otpStep) {
+    show(`<section class="sheet">
+      <h2>Почта</h2>
+      <p class="hint">Пришлём код. На эту же почту уйдёт чек от ЮKassa, здесь останется заказ.</p>
+      <label>Почта<input id="email" type="email" autocomplete="email" value="${authEmail}"></label>
+      <div class="actions">
+        <button class="go" id="send-code" type="button">Получить код</button>
+      </div>
+      <p class="err" id="err"></p>
+    </section>`);
+    document.querySelector("#send-code").addEventListener("click", sendAuthCode);
+    return;
+  }
   show(`<section class="sheet">
-    <h2>Почта для кабинета</h2>
-    <p class="hint">Сюда придёт чек от ЮKassa. Здесь же останется заказ и кнопка скачать файл.</p>
-    <label>Почта<input id="email" type="email" autocomplete="email"></label>
-    <label>Пароль<input id="password" type="password" autocomplete="new-password"></label>
+    <h2>Код из письма</h2>
+    <p class="hint">Отправили на ${authEmail}. Если письма нет, загляни в «Спам».</p>
+    <label>Код<input id="otp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8"></label>
     <div class="actions">
-      <button class="go" id="enter" type="button">К оплате</button>
+      <button class="go" id="verify-code" type="button">${draft.pendingKind ? "Войти и оплатить" : "Войти в кабинет"}</button>
+      <button class="ghost" id="resend" type="button">Отправить код снова</button>
     </div>
     <p class="err" id="err"></p>
   </section>`);
-  document.querySelector("#enter").addEventListener("click", async () => {
-    const email = document.querySelector("#email").value.trim().toLowerCase();
-    const password = document.querySelector("#password").value;
-    const err = document.querySelector("#err");
-    if (!email || password.length < 6) {
-      err.textContent = "Нужны почта и пароль от 6 знаков.";
-      return;
-    }
-    let auth = await supabase.auth.signInWithPassword({ email, password });
-    if (auth.error) auth = await supabase.auth.signUp({ email, password });
-    if (auth.error || !auth.data.session) {
-      err.textContent = auth.error ? auth.error.message : "Не вышло войти.";
-      return;
-    }
-    await createAndPay(draft.pendingKind, auth.data.session);
+  document.querySelector("#verify-code").addEventListener("click", verifyAuthCode);
+  document.querySelector("#resend").addEventListener("click", sendAuthCode);
+}
+
+async function sendAuthCode() {
+  const emailInput = document.querySelector("#email");
+  const err = document.querySelector("#err");
+  const email = (emailInput ? emailInput.value : authEmail).trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    err.textContent = "Нужна почта.";
+    return;
+  }
+  authEmail = email;
+  const button = document.querySelector("#send-code") || document.querySelector("#resend");
+  if (button) button.disabled = true;
+  err.textContent = "Отправляем код.";
+  const sent = await supabase.auth.signInWithOtp({
+    email,
+    options: { shouldCreateUser: true },
   });
+  if (button) button.disabled = false;
+  if (sent.error) {
+    err.textContent = sent.error.message;
+    return;
+  }
+  renderAuth(true);
+}
+
+async function verifyAuthCode() {
+  const err = document.querySelector("#err");
+  const token = document.querySelector("#otp").value.trim().replace(/\s+/g, "");
+  if (!token) {
+    err.textContent = "Введи код из письма.";
+    return;
+  }
+  const auth = await supabase.auth.verifyOtp({
+    email: authEmail,
+    token,
+    type: "email",
+  });
+  if (auth.error || !auth.data.session) {
+    err.textContent = auth.error ? auth.error.message : "Код не подошёл.";
+    return;
+  }
+  if (draft.pendingKind) await createAndPay(draft.pendingKind, auth.data.session);
+  else await renderCabinet();
 }
 
 async function createAndPay(kind, session) {
