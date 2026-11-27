@@ -318,7 +318,17 @@ img { max-width: 100%; display: block; }
   width: 86%;
   max-width: 520px;
   transform-style: preserve-3d;
+  overflow: hidden;
+  border-radius: 4px;
+  background: #f6f1eb;
   filter: drop-shadow(0 22px 44px rgba(36, 24, 13, 0.2));
+}
+.zoom-card.is-folded {
+  background: #f6f1eb;
+}
+.zoom-sheet.is-folded .poster.dark ~ .fold-veil,
+.zoom-sheet.is-folded:has(.poster.dark) .fold-veil {
+  background: #9e0000;
 }
 .zoom-card.dragging {
   filter: drop-shadow(0 30px 56px rgba(36, 24, 13, 0.28));
@@ -382,8 +392,20 @@ img { max-width: 100%; display: block; }
 }
 .paper-curl-underside {
   transform: rotateX(180deg);
-  background: linear-gradient(180deg, #d9cfc3 0%, #ebe3d8 40%, #f3ece4 100%);
-  box-shadow: 0 6px 16px rgba(36, 24, 13, 0.18);
+  background: #f0ebe4;
+  box-shadow: none;
+}
+.fold-veil {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 27%;
+  z-index: 2;
+  background: #f6f1eb;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
 }
 .zoom .poster {
   width: 100%;

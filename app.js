@@ -475,6 +475,7 @@ function renderPreview() {
               <div class="paper-curl-surface"></div>
               <div class="paper-curl-underside"></div>
             </div>
+            <div class="fold-veil" id="fold-veil" aria-hidden="true"></div>
             ${posterHTML(template, { interactive: false, watermark: true })}
           </div>
         </div>
@@ -506,6 +507,8 @@ function bindPreviewCard() {
   const shadow = document.querySelector("#paper-shadow");
   if (!viewport || !stage || !card || !sheet) return;
 
+  const poster = sheet.querySelector(".poster");
+  const veil = document.querySelector("#fold-veil");
   const baseImg = sheet.querySelector(".base");
   const curlFace = curl && curl.querySelector(".paper-curl-surface");
   if (baseImg && curlFace && !curlFace.querySelector(".paper-curl-photo")) {
@@ -593,9 +596,17 @@ function bindPreviewCard() {
       curl.style.transform = `rotateX(${-foldDeg}deg) rotateZ(${twist}deg)`;
       curl.style.opacity = strength > 0.04 ? String(0.35 + strength * 0.65) : "0";
     }
+    const folding = strength > 0.05;
+    card.classList.toggle("is-folded", folding);
+    sheet.classList.toggle("is-folded", folding);
+    if (poster) {
+      poster.style.clipPath = folding ? "inset(27% 0 0 0)" : "none";
+    }
+    if (veil) {
+      veil.style.opacity = folding ? String(Math.min(1, strength * 1.35)) : "0";
+    }
     if (shadow) {
-      shadow.style.opacity = String(strength * 0.55);
-      shadow.style.height = `${6 + strength * 22}%`;
+      shadow.style.opacity = "0";
     }
   }
 
