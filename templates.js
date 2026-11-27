@@ -1,8 +1,8 @@
 window.CALENDARS = [
   { id: "v1-frame", group: "variant1", title: "С рамкой", theme: "light", photos: [], hint: "" },
-  { id: "v1-plain", group: "variant1", title: "Без рамки", theme: "light", photos: [], hint: "" },
   { id: "v1-white", group: "variant1", title: "Белый фон", theme: "light", photos: [], hint: "" },
   { id: "v1-red", group: "variant1", title: "Красный", theme: "dark", photos: [], hint: "" },
+  { id: "v1-plain", group: "variant1", title: "Без рамки", theme: "light", photos: [], hint: "" },
   {
     id: "v2-plain",
     group: "variant2",
