@@ -46,6 +46,11 @@ const ART_H = 5032;
 const V1_VALUE_X = 678;
 const V1_Y_NUDGE = 54;
 
+// Вар.2: один X для всех строк; имя чуть ниже, даты чуть выше (Jar Binks на линиях).
+const V2_VALUE_X = 6088;
+const V2_NAME_Y_NUDGE = 44;
+const V2_DATE_Y_NUDGE = -34;
+
 window.CAL_FIELDS = {
   variant1: [
     { id: "name", label: "Имя", placeholder: "Как подписать", x: pct(V1_VALUE_X, ART_W), y: pct(4212 + V1_Y_NUDGE, ART_H), dy: 0.08 },
@@ -53,9 +58,9 @@ window.CAL_FIELDS = {
     { id: "dembel", label: "Дембель", placeholder: "01.12.25", x: pct(V1_VALUE_X, ART_W), y: pct(4746 + V1_Y_NUDGE, ART_H), dy: 0.1 }
   ],
   variant2: [
-    { id: "name", label: "Имя", placeholder: "Как подписать", x: pct(6088, ART_W), y: pct(214, ART_H) },
-    { id: "callup", label: "Призыв", placeholder: "01.12.24", x: pct(6255, ART_W), y: pct(551, ART_H) },
-    { id: "dembel", label: "Дембель", placeholder: "01.12.25", x: pct(6259, ART_W), y: pct(745, ART_H) }
+    { id: "name", label: "Имя", placeholder: "Как подписать", x: pct(V2_VALUE_X, ART_W), y: pct(214 + V2_NAME_Y_NUDGE, ART_H), dy: 0.14 },
+    { id: "callup", label: "Призыв", placeholder: "01.12.24", x: pct(V2_VALUE_X, ART_W), y: pct(551 + V2_DATE_Y_NUDGE, ART_H), dy: -0.06 },
+    { id: "dembel", label: "Дембель", placeholder: "01.12.25", x: pct(V2_VALUE_X, ART_W), y: pct(745 + V2_DATE_Y_NUDGE, ART_H), dy: -0.06 }
   ]
 };
 
