@@ -90,6 +90,7 @@ function digitalPromoStripHTML() {
 }
 
 function fieldsOf(template) {
+  if (window.CAL_FIELDS[template.id]) return window.CAL_FIELDS[template.id];
   return window.CAL_FIELDS[template.group];
 }
 

@@ -46,9 +46,7 @@ const ART_H = 5032;
 const V1_NAME_X = 728;
 const V1_DATE_X = 802;
 const V1_LIFT = 28;
-const V1_NAME_Y = 4212 + 18 - V1_LIFT;
-const V1_CALLUP_Y = 4549 + 22 - 38 - V1_LIFT;
-const V1_DEMBEL_Y = 4746 + 22 - 38 - V1_LIFT;
+const V1_RED_EXTRA_LIFT = 24;
 // Вар.2: один X для всех строк; имя чуть ниже, даты чуть выше (Jar Binks на линиях).
 const V2_VALUE_X = 6088;
 const V2_NAME_Y_NUDGE = 12;
@@ -57,14 +55,15 @@ const V2_DATE_SCALE = 0.94 / 1.5;
 
 const DATE_FIELD = { font: "Helvetica Neue", scale: 0.94 };
 
-window.CAL_FIELDS = {
-  variant1: [
+function v1Fields(extraLift) {
+  const lift = V1_LIFT + extraLift;
+  return [
     {
       id: "name",
       label: "Имя",
       placeholder: "Как подписать",
       x: pct(V1_NAME_X, ART_W),
-      y: pct(V1_NAME_Y, ART_H),
+      y: pct(4212 + 18 - lift, ART_H),
       dy: -0.1,
       scale: 1.22,
       bold: true
@@ -74,7 +73,7 @@ window.CAL_FIELDS = {
       label: "Призыв",
       placeholder: "01.12.24",
       x: pct(V1_DATE_X, ART_W),
-      y: pct(V1_CALLUP_Y, ART_H),
+      y: pct(4549 + 22 - 38 - lift, ART_H),
       dy: -0.08,
       ...DATE_FIELD,
       scale: V2_DATE_SCALE,
@@ -85,13 +84,18 @@ window.CAL_FIELDS = {
       label: "Дембель",
       placeholder: "01.12.25",
       x: pct(V1_DATE_X, ART_W),
-      y: pct(V1_DEMBEL_Y, ART_H),
+      y: pct(4746 + 22 - 38 - lift, ART_H),
       dy: -0.08,
       ...DATE_FIELD,
       scale: V2_DATE_SCALE,
       weight: 700
     }
-  ],
+  ];
+}
+
+window.CAL_FIELDS = {
+  variant1: v1Fields(0),
+  "v1-red": v1Fields(V1_RED_EXTRA_LIFT),
   variant2: [
     {
       id: "name",
