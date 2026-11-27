@@ -54,6 +54,8 @@ const V2_VALUE_X = 6088;
 const V2_NAME_Y_NUDGE = 28;
 const V2_DATE_Y_NUDGE = -50;
 
+const DATE_FIELD = { font: "Helvetica Neue", scale: 0.94 };
+
 window.CAL_FIELDS = {
   variant1: [
     {
@@ -72,7 +74,8 @@ window.CAL_FIELDS = {
       placeholder: "01.12.24",
       x: pct(V1_DATE_X, ART_W),
       y: pct(V1_CALLUP_Y, ART_H),
-      dy: -0.02
+      dy: -0.02,
+      ...DATE_FIELD
     },
     {
       id: "dembel",
@@ -80,13 +83,14 @@ window.CAL_FIELDS = {
       placeholder: "01.12.25",
       x: pct(V1_DATE_X, ART_W),
       y: pct(V1_DEMBEL_Y, ART_H),
-      dy: -0.02
+      dy: -0.02,
+      ...DATE_FIELD
     }
   ],
   variant2: [
     { id: "name", label: "Имя", placeholder: "Как подписать", x: pct(V2_VALUE_X, ART_W), y: pct(214 + V2_NAME_Y_NUDGE, ART_H), dy: 0.1 },
-    { id: "callup", label: "Призыв", placeholder: "01.12.24", x: pct(V2_VALUE_X, ART_W), y: pct(551 + V2_DATE_Y_NUDGE, ART_H), dy: -0.08 },
-    { id: "dembel", label: "Дембель", placeholder: "01.12.25", x: pct(V2_VALUE_X, ART_W), y: pct(745 + V2_DATE_Y_NUDGE, ART_H), dy: -0.08 }
+    { id: "callup", label: "Призыв", placeholder: "01.12.24", x: pct(V2_VALUE_X, ART_W), y: pct(551 + V2_DATE_Y_NUDGE, ART_H), dy: -0.08, ...DATE_FIELD },
+    { id: "dembel", label: "Дембель", placeholder: "01.12.25", x: pct(V2_VALUE_X, ART_W), y: pct(745 + V2_DATE_Y_NUDGE, ART_H), dy: -0.08, ...DATE_FIELD }
   ]
 };
 

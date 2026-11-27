@@ -198,6 +198,11 @@ img { max-width: 100%; display: block; }
   color: var(--red);
   pointer-events: none;
 }
+.on-poster.on-date {
+  font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  font-size: 1.8cqi;
+  letter-spacing: 0.02em;
+}
 .poster.dark .on-poster { color: white; }
 .poster.dark .slot em { color: white; }
 

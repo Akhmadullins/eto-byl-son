@@ -83,7 +83,13 @@ function posterHTML(template, opts) {
     const size = field.scale ? `font-size:${(2.15 * field.scale).toFixed(2)}cqi;` : "";
     const weight = field.bold ? "font-weight:700;" : "";
     const stroke = field.bold ? "-webkit-text-stroke:0.028em currentColor;" : "";
-    return `<div class="on-poster" style="left:${field.x}%;top:${field.y}%;${shift}${size}${weight}${stroke}">${value}</div>`;
+    const family = field.font
+      ? `font-family:"${field.font}",Helvetica,Arial,sans-serif;`
+      : "";
+  const baseSize = field.font ? 1.92 : 2.15;
+    const fontSize = field.scale ? `font-size:${(baseSize * field.scale).toFixed(2)}cqi;` : (field.font ? `font-size:${baseSize}cqi;` : size);
+    const sizeStyle = field.font ? fontSize : size;
+    return `<div class="on-poster${field.font ? " on-date" : ""}" style="left:${field.x}%;top:${field.y}%;${shift}${sizeStyle}${weight}${stroke}${family}">${value}</div>`;
   }).join("");
   const wmClass = opts.watermark ? " wm-editor" : "";
   const mark = opts.watermark ? `<img class="wm${wmClass}" alt="" src="assets/watermark.png">` : "";
@@ -683,15 +689,17 @@ async function renderFile(order) {
   }
   ctx.drawImage(base, 0, 0, width, height);
   await document.fonts.load('40px "Jar Binks"');
-  ctx.fillStyle = ink(template);
+  await document.fonts.load('40px "Helvetica Neue"');
   const baseFontPx = width * 0.018;
+  const dateBasePx = width * 0.0162;
   ctx.textBaseline = "top";
   for (const field of fieldsOf(template)) {
-    const fontPx = baseFontPx * (field.scale || 1);
+    const fontPx = (field.font ? dateBasePx : baseFontPx) * (field.scale || 1);
     const text = draft[field.id] || "";
     const x = field.x / 100 * width;
     const y = field.y / 100 * height + (field.dy || 0) * fontPx;
-    ctx.font = `${fontPx}px "Jar Binks"`;
+    const family = field.font ? `"${field.font}",Helvetica,Arial,sans-serif` : '"Jar Binks"';
+    ctx.font = `${fontPx}px ${family}`;
     ctx.fillStyle = ink(template);
     if (field.bold) {
       ctx.lineWidth = fontPx * 0.045;
