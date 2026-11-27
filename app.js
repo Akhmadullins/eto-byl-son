@@ -24,8 +24,52 @@ function templateById(id) {
   return templates.find((item) => item.id === id);
 }
 
+const PROMO_UNTIL = Date.parse("2026-12-01T00:00:00+03:00");
+const PROMO_PRICE = 349;
+const REGULAR_PRICE = 549;
+let promoTimerId = null;
+
+function isPromoActive() {
+  return Date.now() < PROMO_UNTIL;
+}
+
 function digitalPrice() {
-  return Date.now() < Date.parse("2026-12-01T00:00:00+03:00") ? 349 : 549;
+  return isPromoActive() ? PROMO_PRICE : REGULAR_PRICE;
+}
+
+function promoHoursLeft() {
+  return Math.max(0, Math.ceil((PROMO_UNTIL - Date.now()) / (1000 * 60 * 60)));
+}
+
+function stopPromoTimer() {
+  if (promoTimerId) clearInterval(promoTimerId);
+  promoTimerId = null;
+}
+
+function startPromoTimer() {
+  stopPromoTimer();
+  const hoursEl = document.querySelector("#promo-hours");
+  if (!hoursEl) return;
+  const tick = () => {
+    if (!isPromoActive()) {
+      stopPromoTimer();
+      renderPreview();
+      return;
+    }
+    hoursEl.textContent = String(promoHoursLeft());
+  };
+  tick();
+  promoTimerId = setInterval(tick, 60000);
+}
+
+function digitalPromoStripHTML() {
+  if (!isPromoActive()) return "";
+  const hours = promoHoursLeft();
+  return `<div class="price-promo-strip" id="price-promo">
+    <p class="price-promo-sum"><strong>${PROMO_PRICE} ₽</strong> <span>за файл</span></p>
+    <p class="price-promo-after">с&nbsp;1&nbsp;декабря&nbsp;— <strong>${REGULAR_PRICE} ₽</strong></p>
+    <p class="price-promo-timer">до повышения: <strong id="promo-hours">${hours}</strong> ч</p>
+  </div>`;
 }
 
 function fieldsOf(template) {
@@ -37,6 +81,7 @@ function ink(template) {
 }
 
 function show(html) {
+  stopPromoTimer();
   app.innerHTML = html;
 }
 
@@ -259,6 +304,7 @@ function renderPreview() {
         </div>
       </div>
     </div>
+    ${digitalPromoStripHTML()}
     <div class="actions">
       <button class="go" id="file" type="button">Скачать без водяного знака · ${digitalPrice()} ₽</button>
       <button class="ghost" id="print" type="button">Заказать печать A2 · 1199 ₽</button>
@@ -266,6 +312,7 @@ function renderPreview() {
     <p class="price-note">После оплаты файл скачивается в кабинете (PNG под печать A2, не PDF). Чек ЮKassa придёт на почту, если в магазине включены чеки. Вопросы: <a href="mailto:${CONTACT}">${CONTACT}</a></p>
   </section>`);
   bindPreviewCard();
+  if (isPromoActive()) startPromoTimer();
   document.querySelector("#file").addEventListener("click", () => startPay("digital"));
   document.querySelector("#print").addEventListener("click", () => askAddress());
 }

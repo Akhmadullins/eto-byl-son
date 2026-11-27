@@ -219,6 +219,49 @@ img { max-width: 100%; display: block; }
 .ghost { background: white; border: 1px solid var(--line); }
 .price-note { margin: 8px 0 0; font-size: 13px; color: #6f675e; }
 
+.price-promo-strip {
+  margin: 14px 0 10px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 1px solid #e8c992;
+  background: linear-gradient(135deg, #fff8ec 0%, #ffecc8 48%, #fff5e4 100%);
+  box-shadow: 0 8px 24px rgba(180, 0, 0, 0.08);
+  display: grid;
+  gap: 4px;
+}
+.price-promo-sum {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 14px;
+  color: #4a433c;
+}
+.price-promo-sum strong {
+  font-size: 26px;
+  line-height: 1;
+  color: var(--red);
+  font-weight: 800;
+}
+.price-promo-sum span {
+  font-size: 13px;
+  color: #6f675e;
+}
+.price-promo-after,
+.price-promo-timer {
+  margin: 0;
+  font-size: 13px;
+  color: #5c554d;
+}
+.price-promo-after strong,
+.price-promo-timer strong {
+  color: var(--red);
+  font-weight: 800;
+}
+.price-promo-timer strong#promo-hours {
+  font-size: 15px;
+}
+
 .zoom-hint {
   margin: 0 0 8px;
   font-size: 13px;
