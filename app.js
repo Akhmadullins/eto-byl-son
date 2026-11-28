@@ -930,19 +930,20 @@ let authEmail = "";
 function renderAuth(otpStep) {
   const forPay = Boolean(draft.pendingKind);
   const payNote = forPay
-    ? `<p class="hint">Сначала короткая регистрация по почте (отдельного пароля нет). После подтверждения сразу откроется ЮKassa: <strong>${payTitle(draft.pendingKind)}</strong>.</p>`
-    : `<p class="hint">Пришлём письмо для входа в кабинет с заказами.</p>`;
+    ? `<p class="hint">Перед оплатой попросим подтвердить почту — отдельный пароль не нужен. После письма откроется ЮKassa: <strong>${payTitle(draft.pendingKind)}</strong>.</p>`
+    : `<p class="hint">Вход в кабинет с заказами — только по письму на почту, пароль не придумываете.</p>`;
   const backPay = forPay
     ? `<div class="actions"><button class="ghost" id="back-preview" type="button">Назад к листу</button></div>`
   : "";
 
   if (!otpStep) {
     show(`<section class="sheet">
-      <h2>${forPay ? "Регистрация перед оплатой" : "Вход"}</h2>
+      <h2>${forPay ? "Почта перед оплатой" : "Вход в кабинет"}</h2>
       ${payNote}
+      <p class="hint">На почту придёт письмо с кнопкой или ссылкой <strong>Sign in</strong> (по-английски «войти» — это и есть регистрация). Нажмите на неё.</p>
       <label>Почта<input id="email" type="email" autocomplete="email" value="${authEmail}"></label>
       <div class="actions">
-        <button class="go" id="send-code" type="button">${forPay ? "Зарегистрироваться и продолжить" : "Получить код"}</button>
+        <button class="go" id="send-code" type="button">${forPay ? "Отправить письмо и к оплате" : "Прислать письмо"}</button>
       </div>
       ${backPay}
       <p class="err" id="err"></p>
@@ -952,14 +953,24 @@ function renderAuth(otpStep) {
     if (back) back.addEventListener("click", renderPreview);
     return;
   }
+  const afterLink = forPay
+    ? "Дальше сама откроется оплата в ЮKassa."
+    : "Откроется кабинет с заказами.";
   show(`<section class="sheet">
-    <h2>${forPay ? "Подтверди почту" : "Код из письма"}</h2>
-    <p class="hint">Отправили на ${authEmail}. ${forPay ? "После подтверждения сразу откроем ЮKassa." : ""} Если в письме только ссылка Sign in — нажми её, вернёшься на сайт${forPay ? " и оплата продолжится" : ""}. Если есть цифры — введи ниже. Загляни в «Спам», если письма нет.</p>
-    <label>Код<input id="otp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8"></label>
+    <h2>Проверьте почту</h2>
+    <p class="hint"><strong>Письмо отправили на ${authEmail}.</strong></p>
+    <ol class="steps auth-letter-steps">
+      <li>Откройте письмо. Если его нет во «Входящих» — загляните в «Спам».</li>
+      <li>Найдите большую кнопку или синюю ссылку <strong>Sign in</strong> — это «войти / зарегистрироваться», пароль не нужен.</li>
+      <li>Нажмите на неё один раз — вас вернёт на сайт. ${afterLink}</li>
+    </ol>
+    <p class="hint auth-otp-fallback">В письме только цифры, без ссылки? Введите их ниже (редко бывает).</p>
+    <label>Цифры из письма (если есть)<input id="otp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="необязательно"></label>
     <div class="actions">
-      <button class="go" id="verify-code" type="button">${forPay ? "Подтвердить и перейти к оплате" : "Войти в кабинет"}</button>
-      <button class="ghost" id="resend" type="button">Отправить письмо снова</button>
+      <button class="go" id="resend" type="button">Прислать письмо ещё раз</button>
+      <button class="ghost" id="verify-code" type="button">Войти по цифрам</button>
     </div>
+    <p class="hint">Нажали Sign in в письме — сайт откроется сам; эту страницу можно не трогать. Не открылось — подождите или запросите письмо снова.</p>
     ${backPay}
     <p class="err" id="err"></p>
   </section>`);
@@ -980,7 +991,7 @@ async function sendAuthCode() {
   authEmail = email;
   const button = document.querySelector("#send-code") || document.querySelector("#resend");
   if (button) button.disabled = true;
-  err.textContent = "Отправляем код.";
+  err.textContent = "Отправляем письмо…";
   const sent = await supabase.auth.signInWithOtp({
     email,
     options: {
@@ -1000,7 +1011,7 @@ async function verifyAuthCode() {
   const err = document.querySelector("#err");
   const token = document.querySelector("#otp").value.trim().replace(/\s+/g, "");
   if (!token) {
-    err.textContent = "Введи код из письма.";
+    err.textContent = "Сначала откройте письмо и нажмите Sign in (войти). Если в письме есть только цифры — введите их в поле выше.";
     return;
   }
   const auth = await supabase.auth.verifyOtp({
@@ -1009,7 +1020,7 @@ async function verifyAuthCode() {
     type: "email",
   });
   if (auth.error || !auth.data.session) {
-    err.textContent = auth.error ? auth.error.message : "Код не подошёл.";
+    err.textContent = auth.error ? auth.error.message : "Цифры не подошли. Попробуйте нажать Sign in в письме или запросите письмо снова.";
     return;
   }
   trackCalendar("auth_success", { via: "otp" });

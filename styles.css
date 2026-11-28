@@ -130,6 +130,12 @@ img { max-width: 100%; display: block; }
 }
 .steps li.done { color: var(--ink); font-weight: 560; }
 .steps li.done::before { border-color: var(--red); background: var(--red); }
+.auth-letter-steps li { color: var(--ink); font-weight: 560; }
+.auth-otp-fallback {
+  margin-top: 16px;
+  font-size: 13px;
+  color: #9a9490;
+}
 .field-form {
   display: flex;
   flex-direction: column;
