@@ -6,15 +6,13 @@ const V2_PHOTOS_RED = [
 // Радиус окна r=80px на артборде 7087×2 (как в замерах и у красного).
 const V2_SLOT_RADIUS = 160 / (0.3873 * 14174);
 window.V2_SLOT_RADIUS = V2_SLOT_RADIUS;
-// Внутренняя зона база2 (чекер → прозрачность), рамка остаётся в PNG.
-const V2_PHOTOS_WHITE = [
-  { id: "photo-1", x: 9.1, y: 17.42, w: 38.62, h: 22.48 },
-  { id: "photo-2", x: 9.1, y: 41.05, w: 38.62, h: 44.32 }
+// Белый / без рамки: база2 с рамками в PNG; слоты = окна как у красного (замеры 2 вар).
+const V2_PHOTOS_ORIGINS = [
+  { id: "photo-1", x: 9.27, y: 17.35, w: 38.19, h: 32.28 },
+  { id: "photo-2", x: 9.09, y: 53.01, w: 38.55, h: 32.27 }
 ];
-const V2_PHOTOS_PLAIN = [
-  { id: "photo-1", x: 7.1, y: 12.05, w: 42.85, h: 27.85 },
-  { id: "photo-2", x: 7.1, y: 40.05, w: 42.85, h: 47.85 }
-];
+const V2_PHOTOS_WHITE = V2_PHOTOS_ORIGINS;
+const V2_PHOTOS_PLAIN = V2_PHOTOS_ORIGINS;
 // Надписи только сверху. Координаты — по чернилам на листе 2200×1562.
 const V2_SCRIPT_RED = [
   { src: "assets/v2-ink-love.png", x: 2.3, y: 1.75, w: 46.7, h: 27.25 },
