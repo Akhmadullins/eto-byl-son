@@ -25,7 +25,7 @@ function templateById(id) {
 }
 
 function baseAssetSrc(id) {
-  const rev = { "v2-red": 3, "v2-white": 8, "v2-plain": 8 };
+  const rev = { "v2-red": 3, "v2-white": 9, "v2-plain": 9 };
   const q = rev[id] ? `?v=${rev[id]}` : "";
   return `assets/${id}-base.png${q}`;
 }
@@ -973,11 +973,9 @@ async function renderFile(order) {
     const dy = slot.y / 100 * height;
     const dw = slot.w / 100 * width;
     const dh = slot.h / 100 * height;
-    const corner = template.group === "variant2" && template.theme === "dark" && window.V2_SLOT_RADIUS
+    const corner = template.group === "variant2" && window.V2_SLOT_RADIUS
       ? dw * window.V2_SLOT_RADIUS
-      : template.group === "variant2"
-        ? 0
-        : dw * 0.03;
+      : dw * 0.03;
     ctx.save();
     roundRect(ctx, dx, dy, dw, dh, corner);
     ctx.clip();
