@@ -1358,8 +1358,30 @@ function mountInAppHint() {
     }
     bar.hidden = true;
   });
-  bar.hidden = false;
-  trackCalendar("inapp_hint_show");
+  const reveal = () => {
+    bar.hidden = false;
+    trackCalendar("inapp_hint_show");
+  };
+  bar.hidden = true;
+  const onFirstTouch = () => {
+    document.removeEventListener("pointerdown", onFirstTouch, true);
+    document.removeEventListener("touchstart", onFirstTouch, true);
+    reveal();
+  };
+  document.addEventListener("pointerdown", onFirstTouch, { capture: true, once: true, passive: true });
+  document.addEventListener("touchstart", onFirstTouch, { capture: true, once: true, passive: true });
+}
+
+function normalizeBootScreen() {
+  if (draft.screen === "cabinet") {
+    draft.screen = draft.templateId ? "editor" : "catalog";
+    saveLocal();
+    return;
+  }
+  if (draft.screen === "auth" && !draft.pendingKind) {
+    draft.screen = draft.templateId ? "editor" : "catalog";
+    saveLocal();
+  }
 }
 
 function hasReturningDraft() {
@@ -1419,6 +1441,7 @@ function runIntro() {
 async function boot() {
   persistInAppFlag();
   loadLocal();
+  normalizeBootScreen();
   await supabase.auth.getSession();
   if (await resumeAfterMagicLink()) return;
   const returned = new URLSearchParams(location.search).get("order");
@@ -1430,8 +1453,7 @@ async function boot() {
   }
   const showIntro = shouldShowIntro();
   if (showIntro) await runIntro();
-  if (draft.screen === "cabinet") await renderCabinet();
-  else if (draft.templateId && draft.screen === "preview") renderPreview();
+  if (draft.templateId && draft.screen === "preview") renderPreview();
   else if (draft.templateId && draft.screen === "address") askAddress();
   else if (draft.templateId && draft.screen === "auth") renderAuth(false);
   else if (draft.templateId) renderEditor();
