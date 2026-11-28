@@ -779,10 +779,11 @@ function payTitle(kind) {
 }
 
 function showPayPending(kind) {
-  show(`<section class="sheet">
+  show(`<section class="sheet pay-wait" aria-busy="true" aria-live="polite">
     <h2>Оплата</h2>
-    <p class="hint">Аккаунт есть. Открываем ЮKassa: ${payTitle(kind)}.</p>
-    <p class="hint">Если окно не открылось, отключи блокировщик всплывающих окон.</p>
+    <div class="pay-wait__spin" aria-hidden="true"></div>
+    <p class="hint">Готовим переход в ЮKassa — <strong>${payTitle(kind)}</strong>. Ещё пара секунд…</p>
+    <p class="hint">Если страница оплаты не открылась, отключи блокировщик всплывающих окон.</p>
   </section>`);
 }
 

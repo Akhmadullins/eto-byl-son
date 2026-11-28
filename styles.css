@@ -89,6 +89,19 @@ img { max-width: 100%; display: block; }
 
 .editor, .preview, .sheet, .orders { padding: 8px 16px 28px; }
 .hint { margin: 8px 0 12px; color: #6f675e; font-size: 14px; line-height: 1.4; }
+.pay-wait__spin {
+  width: 40px;
+  height: 40px;
+  margin: 12px auto 4px;
+  border-radius: 50%;
+  border: 3px solid rgba(180, 0, 0, 0.16);
+  border-top-color: var(--red);
+  animation: pay-spin 0.75s linear infinite;
+}
+@keyframes pay-spin {
+  to { transform: rotate(360deg); }
+}
+.pay-wait .hint strong { color: var(--ink); }
 .steps {
   display: flex;
   flex-direction: column;
