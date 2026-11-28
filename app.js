@@ -100,7 +100,7 @@ function funnelStatsHTML(stats) {
 }
 
 function baseAssetSrc(id) {
-  const rev = { "v2-red": 3, "v2-white": 12, "v2-plain": 12 };
+  const rev = { "v2-red": 3, "v2-white": 12, "v2-plain": 12, "v1-env-black": 1 };
   const q = rev[id] ? `?v=${rev[id]}` : "";
   return `assets/${id}-base.png${q}`;
 }
@@ -1086,9 +1086,11 @@ async function renderFile(order) {
     const dy = slot.y / 100 * height;
     const dw = slot.w / 100 * width;
     const dh = slot.h / 100 * height;
-    const corner = template.group === "variant2" && window.V2_SLOT_RADIUS
-      ? dw * window.V2_SLOT_RADIUS
-      : dw * 0.03;
+    const corner = template.squarePhotos
+      ? 0
+      : template.group === "variant2" && window.V2_SLOT_RADIUS
+        ? dw * window.V2_SLOT_RADIUS
+        : dw * 0.03;
     ctx.save();
     roundRect(ctx, dx, dy, dw, dh, corner);
     ctx.clip();

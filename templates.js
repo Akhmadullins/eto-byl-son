@@ -23,11 +23,31 @@ const V2_SCRIPT_WHITE = [
   { src: "assets/v2-red-wait.png", x: 10.18, y: 71.13, w: 46.5, h: 24.4 }
 ];
 
+// Др. вариант: чёрный конверт + скрепка, квадратные окна без скругления.
+const V1_ENV_PHOTOS = [
+  { id: "photo-1", x: 2.12, y: 47.99, w: 32.87, h: 52 },
+  { id: "photo-2", x: 32, y: 47.99, w: 25.91, h: 50.53 },
+];
+const V1_ENV_OVERLAYS = [
+  { src: "assets/v1-env-envelope.png", x: 0.4, y: 45.2, w: 37.2, h: 55.5 },
+  { src: "assets/v1-env-clip.png", x: 53.8, y: 47.2, w: 6.2, h: 8.8 },
+];
+
 window.CALENDARS = [
   { id: "v1-frame", group: "variant1", title: "С рамкой", theme: "light", photos: [], hint: "" },
   { id: "v1-white", group: "variant1", title: "Белый фон", theme: "light", photos: [], hint: "" },
   { id: "v1-red", group: "variant1", title: "Красный", theme: "dark", photos: [], hint: "" },
   { id: "v1-plain", group: "variant1", title: "Без рамки", theme: "light", photos: [], hint: "" },
+  {
+    id: "v1-env-black",
+    group: "variant1",
+    title: "Чёрный конверт",
+    theme: "light",
+    squarePhotos: true,
+    hint: "Слева — фото в конверте, справа — под скрепкой. Оба кадра без скругления.",
+    photos: V1_ENV_PHOTOS,
+    scripts: V1_ENV_OVERLAYS,
+  },
   {
     id: "v2-plain",
     group: "variant2",
@@ -158,8 +178,42 @@ function v2Fields(extraX, extraLift) {
 window.CAL_FIELDS = {
   variant1: v1Fields(0),
   "v1-red": v1Fields(V1_RED_EXTRA_LIFT),
+  "v1-env-black": [
+    {
+      id: "name",
+      label: "Имя",
+      placeholder: "Как подписать",
+      x: pct(750, ART_W),
+      y: pct(245, ART_H),
+      dy: 0.06,
+      bold: true,
+      scale: 1.06,
+    },
+    {
+      id: "callup",
+      label: "Призыв",
+      placeholder: "01.12.24",
+      x: pct(750, ART_W),
+      y: pct(365, ART_H),
+      dy: 0.04,
+      font: "Helvetica Neue",
+      scale: 0.94,
+      weight: 700,
+    },
+    {
+      id: "dembel",
+      label: "Дембель",
+      placeholder: "01.12.25",
+      x: pct(750, ART_W),
+      y: pct(485, ART_H),
+      dy: 0.04,
+      font: "Helvetica Neue",
+      scale: 0.94,
+      weight: 700,
+    },
+  ],
   variant2: v2Fields(0, 0),
-  "v2-red": v2Fields(V2_RED_EXTRA_X, V2_RED_EXTRA_LIFT)
+  "v2-red": v2Fields(V2_RED_EXTRA_X, V2_RED_EXTRA_LIFT),
 };
 
 function pct(px, base) {
