@@ -95,6 +95,28 @@ function digitalPromoStripHTML() {
   </div>`;
 }
 
+function payFileCtaLabel() {
+  return isPromoActive()
+    ? "Скачать без водяного знака"
+    : `Скачать без водяного знака · ${digitalPrice()} ₽`;
+}
+
+function escHtml(text) {
+  return String(text)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function previewMetaLine(template) {
+  const parts = [];
+  if (draft.name) parts.push(draft.name);
+  if (draft.dembel) parts.push(`дембель ${draft.dembel}`);
+  if (template.title) parts.push(template.title);
+  return parts.length ? parts.join(" · ") : "Твой лист";
+}
+
 function fieldsOf(template) {
   if (window.CAL_FIELDS[template.id]) return window.CAL_FIELDS[template.id];
   return window.CAL_FIELDS[template.group];
@@ -478,8 +500,9 @@ function renderPreview() {
   saveLocal();
   const template = templateById(draft.templateId);
   show(`<section class="preview">
-    <p class="zoom-hint">Щипок, колёсико или двойной тап — приближение. Тяни лист — сдвиг.</p>
-    <div class="zoom" id="zoom">
+    <p class="preview-meta">${escHtml(previewMetaLine(template))}</p>
+    <p class="zoom-hint">Можно приблизить и сдвинуть лист. Знак исчезнет после оплаты.</p>
+    <div class="zoom preview-zoom" id="zoom">
       <div class="zoom-stage" id="zoom-stage">
         <div class="zoom-card" id="zoom-card">
           <div class="zoom-sheet" id="zoom-sheet">
@@ -488,12 +511,14 @@ function renderPreview() {
         </div>
       </div>
     </div>
-    ${digitalPromoStripHTML()}
-    <div class="actions">
-      <button class="go" id="file" type="button">Скачать без водяного знака · ${digitalPrice()} ₽</button>
-      <button class="ghost" id="print" type="button">Заказать печать A2 · 1199 ₽</button>
-    </div>
-    <p class="price-note">После оплаты файл скачивается в кабинете (PNG под печать A2, не PDF). Чек ЮKassa придёт на почту, если в магазине включены чеки. Вопросы: <a href="mailto:${CONTACT}">${CONTACT}</a></p>
+    <footer class="pay-dock">
+      ${digitalPromoStripHTML()}
+      <div class="actions pay-actions">
+        <button class="go" id="file" type="button">${payFileCtaLabel()}</button>
+        <button class="ghost" id="print" type="button">Заказать печать A2 · 1199 ₽</button>
+      </div>
+      <p class="price-note dock-note">PNG в кабинете после оплаты. Вопросы: <a href="mailto:${CONTACT}">${CONTACT}</a></p>
+    </footer>
   </section>`);
   document.querySelector("#file").addEventListener("click", () => startPay("digital"));
   document.querySelector("#print").addEventListener("click", () => askAddress());

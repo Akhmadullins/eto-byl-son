@@ -9,6 +9,7 @@
   --red: #b40000;
   --paper: #f3f3f3;
   --line: #e2e2e2;
+  --gold: #b8923a;
 }
 
 * { box-sizing: border-box; }
@@ -251,19 +252,66 @@ img { max-width: 100%; display: block; }
   font-weight: 700;
 }
 .go:disabled { opacity: 0.45; }
-.go { background: #f0d2a4; color: #24180d; }
+.go {
+  background: var(--red);
+  color: #fff;
+  box-shadow: 0 8px 20px rgba(180, 0, 0, 0.18);
+}
+.go:hover:not(:disabled) { background: #9a0000; }
 .ghost { background: white; border: 1px solid var(--line); }
 .price-note { margin: 8px 0 0; font-size: 13px; color: #6f675e; }
 
+.preview {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100dvh - 50px);
+  padding-bottom: 0;
+}
+.preview-meta {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #5c554d;
+  text-align: center;
+  letter-spacing: -0.01em;
+}
+.preview .zoom-hint {
+  margin-bottom: 6px;
+  font-size: 12px;
+  color: #8a8278;
+}
+.preview .preview-zoom {
+  height: min(52dvh, 520px);
+  flex: 0 0 auto;
+}
+.pay-dock {
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  margin-top: auto;
+  margin-left: -16px;
+  margin-right: -16px;
+  padding: 10px 16px calc(14px + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(to top, var(--paper) 72%, rgba(243, 243, 243, 0));
+  border-top: 1px solid rgba(226, 226, 226, 0.9);
+}
+.pay-dock .actions { margin-top: 0; }
+.pay-dock .price-note.dock-note {
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 1.35;
+  text-align: center;
+}
+
 .price-promo-strip {
-  margin: 14px 0 10px;
-  padding: 12px 14px;
-  border-radius: 16px;
-  border: 1px solid #e8c992;
-  background: linear-gradient(135deg, #fff8ec 0%, #ffecc8 48%, #fff5e4 100%);
-  box-shadow: 0 8px 24px rgba(180, 0, 0, 0.08);
+  margin: 0 0 10px;
+  padding: 11px 13px 11px 11px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--gold);
+  background: #fff;
   display: grid;
-  gap: 4px;
+  gap: 3px;
 }
 .price-promo-sum {
   margin: 0;
@@ -289,23 +337,20 @@ img { max-width: 100%; display: block; }
   font-size: 13px;
   color: #5c554d;
 }
-.price-promo-after strong,
-.price-promo-timer strong {
-  color: var(--red);
-  font-weight: 800;
-}
+.price-promo-after strong { color: var(--ink); font-weight: 700; }
+.price-promo-timer { color: #6f675e; }
 .promo-clock {
   display: inline-block;
   margin-left: 2px;
   font-family: Manrope, sans-serif;
   font-size: 13px;
-  color: #5c554d;
+  color: #6f675e;
 }
 .promo-clock .promo-digit {
   font-family: "Jar Binks", cursive;
-  font-size: 18px;
+  font-size: 17px;
   line-height: 1;
-  color: var(--red);
+  color: var(--gold);
   font-weight: 400;
   letter-spacing: 0.02em;
 }
