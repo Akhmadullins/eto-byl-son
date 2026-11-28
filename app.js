@@ -527,7 +527,7 @@ function renderCatalog() {
       </button>`).join("");
     return `<section class="group"><h2>${title}</h2><div class="row">${cards}</div></section>`;
   }).join("");
-  show(`<div class="wrap">${rows}<section class="group"><h2>Другие</h2><p class="soon">Следующие листы добавим следом.</p></section></div>`);
+  show(`<div class="wrap">${rows}</div>`);
   app.querySelectorAll("[data-open]").forEach((card) => {
     card.addEventListener("click", () => {
       draft.templateId = card.dataset.open;
