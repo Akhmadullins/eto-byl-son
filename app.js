@@ -5,6 +5,8 @@ const ADMIN_EMAIL = "wshp.no1@gmail.com";
 const ANALYTICS_ID = 113666212;
 const VISITOR_KEY = "dmb-cal-visitor";
 const DRAFT_KEY = "dmb-cal-draft";
+const INTRO_KEY = "dmb-cal-intro";
+const INAPP_DISMISS_KEY = "dmb-cal-inapp-dismiss";
 const supabase = createClient(window.CAL_CONFIG.supabaseUrl, window.CAL_CONFIG.anonKey);
 const app = document.querySelector("#app");
 const templates = window.CALENDARS;
@@ -1288,6 +1290,107 @@ async function resumeAfterMagicLink() {
   return true;
 }
 
+function isInAppBrowser() {
+  const ua = navigator.userAgent || "";
+  return /Instagram|FBAN|FBAV|FB_IAB|Line\/|Twitter|Tweetie|TikTok|Snapchat|LinkedInApp|Telegram|VKApp|OkApp/i.test(ua)
+    || (/Android/i.test(ua) && /; wv\)|\bwv\b/i.test(ua));
+}
+
+function isStandaloneBrowser() {
+  const ua = navigator.userAgent || "";
+  if (typeof navigator.standalone === "boolean" && navigator.standalone) return true;
+  if (!/iPhone|iPad|iPod|Android/i.test(ua)) return true;
+  if (isInAppBrowser()) return false;
+  if (/iPhone|iPad|iPod/i.test(ua) && /Safari/i.test(ua)
+      && !/CriOS|FxiOS|EdgiOS|OPiOS|GSA\//i.test(ua)) return true;
+  if (/Android/i.test(ua) && /Chrome\//i.test(ua) && !/; wv\)/i.test(ua)) return true;
+  if (/SamsungBrowser|Firefox\//i.test(ua)) return true;
+  return false;
+}
+
+function mountInAppHint() {
+  const bar = document.querySelector("#inapp-hint");
+  const link = document.querySelector("#inapp-open");
+  const close = document.querySelector("#inapp-close");
+  if (!bar || !link) return;
+  if (isStandaloneBrowser()) return;
+  try {
+    if (sessionStorage.getItem(INAPP_DISMISS_KEY)) return;
+  } catch {
+    /* ignore */
+  }
+  const pageUrl = location.origin + location.pathname + location.search;
+  link.href = pageUrl;
+  link.addEventListener("click", (event) => {
+    event.preventDefault();
+    trackCalendar("inapp_link_tap");
+  });
+  close?.addEventListener("click", () => {
+    try {
+      sessionStorage.setItem(INAPP_DISMISS_KEY, "1");
+    } catch {
+      /* ignore */
+    }
+    bar.hidden = true;
+  });
+  bar.hidden = false;
+  trackCalendar("inapp_hint_show");
+}
+
+function hasReturningDraft() {
+  try {
+    const raw = localStorage.getItem(DRAFT_KEY);
+    if (!raw) return false;
+    const data = JSON.parse(raw);
+    if (data.templateId) return true;
+    if (data.screen && data.screen !== "catalog") return true;
+    if (data.name || data.callup || data.dembel) return true;
+    if (data.photos && Object.keys(data.photos).length) return true;
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+function shouldShowIntro() {
+  try {
+    if (sessionStorage.getItem(INTRO_KEY)) return false;
+  } catch {
+    return false;
+  }
+  if (hasReturningDraft()) return false;
+  if (new URLSearchParams(location.search).get("order")) return false;
+  if (location.hash.includes("access_token")) return false;
+  return true;
+}
+
+function runIntro() {
+  const intro = document.querySelector("#intro");
+  if (!intro) return Promise.resolve();
+  intro.hidden = false;
+  document.body.classList.add("intro-active");
+  trackCalendar("intro_show");
+  return new Promise((resolve) => {
+    const finish = () => {
+      intro.classList.add("intro-out");
+      intro.removeEventListener("click", finish);
+      setTimeout(() => {
+        intro.hidden = true;
+        intro.classList.remove("intro-out");
+        document.body.classList.remove("intro-active");
+        try {
+          sessionStorage.setItem(INTRO_KEY, "1");
+        } catch {
+          /* ignore */
+        }
+        resolve();
+      }, 520);
+    };
+    intro.addEventListener("click", finish);
+    setTimeout(finish, 3400);
+  });
+}
+
 async function boot() {
   loadLocal();
   await supabase.auth.getSession();
@@ -1296,12 +1399,18 @@ async function boot() {
   if (returned) {
     history.replaceState(null, "", location.pathname);
     resume(returned);
+    mountInAppHint();
     return;
   }
-  if (draft.templateId && draft.screen === "preview") renderPreview();
+  const showIntro = shouldShowIntro();
+  if (showIntro) await runIntro();
+  if (draft.screen === "cabinet") await renderCabinet();
+  else if (draft.templateId && draft.screen === "preview") renderPreview();
   else if (draft.templateId && draft.screen === "address") askAddress();
+  else if (draft.templateId && draft.screen === "auth") renderAuth(false);
   else if (draft.templateId) renderEditor();
   else renderCatalog();
+  mountInAppHint();
 }
 
 document.querySelector("#home").addEventListener("click", () => {

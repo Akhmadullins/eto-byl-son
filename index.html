@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@460;560;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="styles.css?v=20">
+    <link rel="stylesheet" href="styles.css?v=22">
     <script type="text/javascript">
       (function(m,e,t,r,i,k,a){
         m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};
@@ -21,13 +21,28 @@
   </head>
   <body>
     <noscript><div><img src="https://mc.yandex.ru/watch/113666212" style="position:absolute; left:-9999px;" alt=""></div></noscript>
+    <div id="intro" class="intro" hidden>
+      <p class="intro-brand">Кто любит, тот ждёт</p>
+      <h1 class="intro-title" aria-label="Собери свой ДМБ календарь">
+        <span class="intro-words"><span class="intro-w">собери</span> <span class="intro-w">свой</span></span>
+        <span class="intro-dmb">ДМБ</span>
+        <span class="intro-words"><span class="intro-w">календарь</span></span>
+      </h1>
+      <p class="intro-hint">нажми, чтобы войти в конструктор</p>
+    </div>
     <header class="top">
       <button type="button" class="brand" id="home">Кто любит, тот ждёт</button>
       <button type="button" class="cabinet" id="cabinet">Кабинет</button>
     </header>
+    <aside id="inapp-hint" class="inapp-hint" hidden>
+      <p class="inapp-hint__lead">Удобнее в обычном браузере</p>
+      <a class="inapp-hint__link" id="inapp-open" href="#">Зажми и перейди в браузер для удобства</a>
+      <p class="inapp-hint__sub">Удержание → «Открыть в Safari» или «В Chrome»</p>
+      <button type="button" class="inapp-hint__close" id="inapp-close" aria-label="Скрыть">×</button>
+    </aside>
     <main id="app"></main>
     <script src="config.js?v=2"></script>
     <script src="templates.js?v=33"></script>
-    <script type="module" src="app.js?v=36"></script>
+    <script type="module" src="app.js?v=38"></script>
   </body>
 </html>
