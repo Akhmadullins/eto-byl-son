@@ -476,17 +476,11 @@ function renderPreview() {
   saveLocal();
   const template = templateById(draft.templateId);
   show(`<section class="preview">
-    <p class="zoom-hint">Щипок, колёсико или двойной тап — приближение. Тяни лист — сдвиг и загиб сверху.</p>
+    <p class="zoom-hint">Щипок, колёсико или двойной тап — приближение. Тяни лист — сдвиг.</p>
     <div class="zoom" id="zoom">
       <div class="zoom-stage" id="zoom-stage">
         <div class="zoom-card" id="zoom-card">
-          <div class="paper-fold-shadow" id="paper-shadow" aria-hidden="true"></div>
           <div class="zoom-sheet" id="zoom-sheet">
-            <div class="paper-curl" id="paper-curl" aria-hidden="true">
-              <div class="paper-curl-surface"></div>
-              <div class="paper-curl-underside"></div>
-            </div>
-            <div class="fold-veil" id="fold-veil" aria-hidden="true"></div>
             ${posterHTML(template, { interactive: false, watermark: true })}
           </div>
         </div>
@@ -514,20 +508,7 @@ function bindPreviewCard() {
   const stage = document.querySelector("#zoom-stage");
   const card = document.querySelector("#zoom-card");
   const sheet = document.querySelector("#zoom-sheet");
-  const curl = document.querySelector("#paper-curl");
-  const shadow = document.querySelector("#paper-shadow");
   if (!viewport || !stage || !card || !sheet) return;
-
-  const poster = sheet.querySelector(".poster");
-  const veil = document.querySelector("#fold-veil");
-  const baseImg = sheet.querySelector(".base");
-  const curlFace = curl && curl.querySelector(".paper-curl-surface");
-  if (baseImg && curlFace && !curlFace.querySelector(".paper-curl-photo")) {
-    const curlPhoto = baseImg.cloneNode();
-    curlPhoto.className = "paper-curl-photo";
-    curlPhoto.alt = "";
-    curlFace.prepend(curlPhoto);
-  }
 
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
@@ -572,65 +553,10 @@ function bindPreviewCard() {
     saveLocal();
   }
 
-  function foldFromDrag(dx, dy) {
-    const pull = Math.hypot(dx, dy);
-    const strength = clamp(pull / 140, 0, 1);
-    const corner = clamp(dx / 90, -1, 1);
-    const foldDeg = strength * 68;
-    let originX = "50%";
-    let twist = 0;
-    if (strength > 0.38) {
-      originX = corner < 0 ? "6%" : "94%";
-      twist = corner * strength * 22;
-    } else if (strength > 0.12) {
-      originX = `${50 + corner * 18}%`;
-      twist = corner * strength * 8;
-    }
-    return {
-      strength,
-      foldDeg,
-      twist,
-      originX,
-      tiltX: clamp(-dy * 0.035, -10, 10),
-      tiltY: clamp(dx * 0.04, -12, 12),
-    };
-  }
-
-  function paintFold({ strength, foldDeg, twist, originX, tiltX, tiltY, animate }) {
+  function paintView(animate) {
     const ease = animate ? "0.45s cubic-bezier(0.22, 1, 0.36, 1)" : "none";
     sheet.style.transition = animate ? `transform ${ease}` : "none";
-    sheet.style.transform = `translate3d(${panX}px, ${panY}px, 0) scale(${scale}) rotateX(${tiltX}deg) rotateY(${tiltY}deg)`;
-
-    if (curl) {
-      curl.style.transition = animate ? `transform ${ease}, opacity 0.35s` : "none";
-      curl.style.transformOrigin = `${originX} 100%`;
-      curl.style.transform = `rotateX(${-foldDeg}deg) rotateZ(${twist}deg)`;
-      curl.style.opacity = strength > 0.04 ? String(0.35 + strength * 0.65) : "0";
-    }
-    const folding = strength > 0.05;
-    card.classList.toggle("is-folded", folding);
-    sheet.classList.toggle("is-folded", folding);
-    if (poster) {
-      poster.style.clipPath = folding ? "inset(27% 0 0 0)" : "none";
-    }
-    if (veil) {
-      veil.style.opacity = folding ? String(Math.min(1, strength * 1.35)) : "0";
-    }
-    if (shadow) {
-      shadow.style.opacity = "0";
-    }
-  }
-
-  function paintFlat(animate) {
-    paintFold({
-      strength: 0,
-      foldDeg: 0,
-      twist: 0,
-      originX: "50%",
-      tiltX: 0,
-      tiltY: 0,
-      animate,
-    });
+    sheet.style.transform = `translate3d(${panX}px, ${panY}px, 0) scale(${scale})`;
   }
 
   function beginPinch() {
@@ -643,7 +569,7 @@ function bindPreviewCard() {
     card.classList.add("pinching");
   }
 
-  paintFlat(false);
+  paintView(false);
   saveScale();
 
   const onWheel = (event) => {
@@ -651,7 +577,7 @@ function bindPreviewCard() {
     const factor = 1 - event.deltaY * 0.0022;
     scale = clampScale(scale * factor);
     clampPan();
-    paintFlat(false);
+    paintView(false);
     saveScale();
   };
 
@@ -672,7 +598,7 @@ function bindPreviewCard() {
     if (event.pointerType === "touch" && now - lastTap < 320) {
       scale = scale < 1.6 ? 2.15 : 1.15;
       clampPan();
-      paintFlat(true);
+      paintView(true);
       saveScale();
       lastTap = 0;
       return;
@@ -686,7 +612,7 @@ function bindPreviewCard() {
     startPanX = panX;
     startPanY = panY;
     card.classList.add("dragging");
-    paintFlat(false);
+    paintView(false);
   });
 
   stage.addEventListener("pointermove", (event) => {
@@ -701,7 +627,7 @@ function bindPreviewCard() {
         scale = clampScale(pinchStartScale * (dist / pinchStartDist));
       }
       clampPan();
-      paintFlat(false);
+      paintView(false);
       saveScale();
       return;
     }
@@ -711,7 +637,7 @@ function bindPreviewCard() {
     const dy = event.clientY - dragStartY;
     panX = startPanX + dx;
     panY = startPanY + dy;
-    paintFold({ ...foldFromDrag(dx, dy), animate: false });
+    paintView(false);
   });
 
   const endPointer = (event) => {
@@ -738,7 +664,7 @@ function bindPreviewCard() {
       pinchActive = false;
       card.classList.remove("dragging", "pinching");
       clampPan();
-      paintFlat(true);
+      paintView(true);
       saveScale();
     }
   };
@@ -771,7 +697,7 @@ function bindPreviewCard() {
         const dist = touchDistance(event.touches);
         scale = clampScale(pinchStartScale * (dist / pinchStartDist));
         clampPan();
-        paintFlat(false);
+        paintView(false);
         saveScale();
         return;
       }
@@ -782,7 +708,7 @@ function bindPreviewCard() {
         const dy = touch.clientY - dragStartY;
         panX = startPanX + dx;
         panY = startPanY + dy;
-        paintFold({ ...foldFromDrag(dx, dy), animate: false });
+        paintView(false);
       }
     },
     { passive: false }
@@ -797,7 +723,7 @@ function bindPreviewCard() {
       panning = false;
       card.classList.remove("dragging", "pinching");
       clampPan();
-      paintFlat(true);
+      paintView(true);
       saveScale();
     }
   });
