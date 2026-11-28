@@ -1,7 +1,11 @@
-// Окна чуть больше прозрачных дырок в базе, без своего скругления: край задаёт PNG.
-const V2_PHOTOS = [
+// Красный вар.2 — свои слоты (не менять). Белый / без рамки — под прозрачные окна в базе.
+const V2_PHOTOS_RED = [
   { id: "photo-1", x: 8.9, y: 17.05, w: 39.0, h: 32.9 },
   { id: "photo-2", x: 8.7, y: 52.7, w: 39.3, h: 32.95 }
+];
+const V2_PHOTOS_LIGHT = [
+  { id: "photo-1", x: 9.22, y: 17.32, w: 38.22, h: 32.28 },
+  { id: "photo-2", x: 9.06, y: 47.94, w: 38.58, h: 37.32 }
 ];
 // Надписи только сверху. Координаты — по чернилам на листе 2200×1562.
 const V2_SCRIPT_RED = [
@@ -24,7 +28,7 @@ window.CALENDARS = [
     title: "Без рамки",
     theme: "light",
     hint: "Лучше горизонтальные фото в оба окна.",
-    photos: V2_PHOTOS,
+    photos: V2_PHOTOS_LIGHT,
     scripts: V2_SCRIPT_RED
   },
   {
@@ -33,7 +37,7 @@ window.CALENDARS = [
     title: "Белый",
     theme: "light",
     hint: "Лучше горизонтальные фото в оба окна.",
-    photos: V2_PHOTOS,
+    photos: V2_PHOTOS_LIGHT,
     scripts: V2_SCRIPT_RED
   },
   {
@@ -42,7 +46,7 @@ window.CALENDARS = [
     title: "Красный",
     theme: "dark",
     hint: "Лучше горизонтальные фото в оба окна.",
-    photos: V2_PHOTOS,
+    photos: V2_PHOTOS_RED,
     scripts: V2_SCRIPT_WHITE
   }
 ];
