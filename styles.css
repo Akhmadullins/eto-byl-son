@@ -161,6 +161,47 @@ img { max-width: 100%; display: block; }
 .poster .wm-editor { opacity: 0.58; }
 .contact { margin-top: 10px; font-size: 14px; }
 .contact a { color: var(--red); }
+.funnel-stats {
+  margin: 0 0 16px;
+  padding: 14px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: #fff;
+}
+.funnel-stats h3 {
+  margin: 0 0 10px;
+  font-size: 15px;
+  letter-spacing: -0.02em;
+}
+.funnel-grid {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 12px;
+}
+.funnel-grid li {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--paper);
+}
+.funnel-grid span {
+  font-size: 11px;
+  color: #7a7268;
+}
+.funnel-grid strong {
+  font-size: 22px;
+  line-height: 1;
+  color: var(--ink);
+}
+.funnel-grid em {
+  font-size: 11px;
+  color: #9a9288;
+  font-style: normal;
+}
 .poster {
   position: relative;
   width: 100%;

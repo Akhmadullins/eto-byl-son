@@ -1,6 +1,9 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.86.0/+esm";
 
 const CONTACT = "wshp.no1@gmail.com";
+const ADMIN_EMAIL = "wshp.no1@gmail.com";
+const ANALYTICS_ID = 113666212;
+const VISITOR_KEY = "dmb-cal-visitor";
 const DRAFT_KEY = "dmb-cal-draft";
 const supabase = createClient(window.CAL_CONFIG.supabaseUrl, window.CAL_CONFIG.anonKey);
 const app = document.querySelector("#app");
@@ -22,6 +25,78 @@ const draft = {
 
 function templateById(id) {
   return templates.find((item) => item.id === id);
+}
+
+function visitorId() {
+  try {
+    let id = localStorage.getItem(VISITOR_KEY);
+    if (!id) {
+      id = crypto.randomUUID();
+      localStorage.setItem(VISITOR_KEY, id);
+    }
+    return id;
+  } catch {
+    return "anon";
+  }
+}
+
+function metrikaGoal(name) {
+  if (typeof ym === "function") ym(ANALYTICS_ID, "reachGoal", name);
+}
+
+async function trackCalendar(event, meta = {}) {
+  metrikaGoal(event);
+  const headers = {
+    "Content-Type": "application/json",
+    apikey: window.CAL_CONFIG.anonKey,
+  };
+  const session = await supabase.auth.getSession();
+  if (session.data.session) {
+    headers.Authorization = "Bearer " + session.data.session.access_token;
+  }
+  try {
+    await fetch(`${window.CAL_CONFIG.supabaseUrl}/functions/v1/track-calendar-event`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        event,
+        visitor_id: visitorId(),
+        template_id: draft.templateId,
+        meta,
+      }),
+    });
+  } catch {
+    /* аналитика не должна ломать сценарий */
+  }
+}
+
+async function loadFunnelStats(accessToken) {
+  const response = await fetch(`${window.CAL_CONFIG.supabaseUrl}/functions/v1/calendar-stats`, {
+    headers: {
+      apikey: window.CAL_CONFIG.anonKey,
+      Authorization: `Bearer ${accessToken}`,
+    },
+  });
+  if (!response.ok) return null;
+  return response.json();
+}
+
+function funnelStatsHTML(stats) {
+  const f = stats.funnel;
+  return `<section class="funnel-stats" aria-label="Сводка воронки">
+    <h3>Воронка календаря</h3>
+    <ul class="funnel-grid">
+      <li><span>Зашли в конструктор</span><strong>${f.constructor_visitors}</strong><em>уник.</em></li>
+      <li><span>Открытий макета</span><strong>${f.constructor_opens}</strong></li>
+      <li><span>Регистрация</span><strong>${f.registrations}</strong><em>по почте</em></li>
+      <li><span>Превью / пэйвол</span><strong>${f.preview_opens}</strong></li>
+      <li><span>Нажали оплату</span><strong>${f.pay_clicks}</strong></li>
+      <li><span>Попытки (заказы)</span><strong>${f.pay_attempts}</strong></li>
+      <li><span>Оплачено</span><strong>${f.pay_success}</strong></li>
+      <li><span>В процессе</span><strong>${f.pay_pending}</strong></li>
+    </ul>
+    <p class="hint">Обновлено: ${new Date(stats.updated_at).toLocaleString("ru-RU")}. Дубль в Метрике 113666212.</p>
+  </section>`;
 }
 
 function baseAssetSrc(id) {
@@ -457,6 +532,7 @@ function renderCatalog() {
       draft.templateId = card.dataset.open;
       draft.photos = {};
       saveLocal();
+      trackCalendar("constructor_open", { template_id: card.dataset.open });
       renderEditor();
     });
   });
@@ -499,6 +575,7 @@ function renderPreview() {
   draft.screen = "preview";
   saveLocal();
   const template = templateById(draft.templateId);
+  trackCalendar("preview_open");
   show(`<section class="preview">
     <p class="preview-meta">${escHtml(previewMetaLine(template))}</p>
     <p class="zoom-hint">Можно приблизить и сдвинуть лист. Знак исчезнет после оплаты.</p>
@@ -520,8 +597,14 @@ function renderPreview() {
       <p class="price-note dock-note">PNG в кабинете после оплаты. Вопросы: <a href="mailto:${CONTACT}">${CONTACT}</a></p>
     </footer>
   </section>`);
-  document.querySelector("#file").addEventListener("click", () => startPay("digital"));
-  document.querySelector("#print").addEventListener("click", () => askAddress());
+  document.querySelector("#file").addEventListener("click", () => {
+    trackCalendar("pay_click", { kind: "digital" });
+    startPay("digital");
+  });
+  document.querySelector("#print").addEventListener("click", () => {
+    trackCalendar("pay_click", { kind: "print" });
+    askAddress();
+  });
   try {
     bindPreviewCard();
   } catch (err) {
@@ -899,6 +982,7 @@ async function verifyAuthCode() {
     err.textContent = auth.error ? auth.error.message : "Код не подошёл.";
     return;
   }
+  trackCalendar("auth_success", { via: "otp" });
   if (draft.pendingKind) {
     showPayPending(draft.pendingKind);
     await createAndPay(draft.pendingKind, auth.data.session);
@@ -942,6 +1026,7 @@ async function createAndPay(kind, session) {
     show(`<section class="sheet"><p class="err">${data.message || "Оплата не открылась"}</p></section>`);
     return;
   }
+  trackCalendar("pay_click", { kind, stage: "checkout", order_id: inserted.data.id });
   draft.pendingKind = null;
   saveLocal();
   location.href = data.confirmation_url;
@@ -1118,6 +1203,11 @@ async function renderCabinet() {
     return;
   }
   const orders = await supabase.from("calendar_orders").select("*").order("created_at", { ascending: false });
+  let statsHTML = "";
+  if (session.data.session.user.email?.toLowerCase() === ADMIN_EMAIL) {
+    const stats = await loadFunnelStats(session.data.session.access_token);
+    if (stats?.funnel) statsHTML = funnelStatsHTML(stats);
+  }
   const cards = (orders.data || []).map((order) => {
     const template = templateById(order.template_id);
     const paid = order.status === "paid";
@@ -1135,6 +1225,7 @@ async function renderCabinet() {
     </article>`;
   }).join("") || `<p class="hint">Заказов пока нет.</p>`;
   show(`<section class="orders"><h2>Кабинет</h2>
+    ${statsHTML}
     <p class="contact">Почта для связи: <a href="mailto:${CONTACT}">${CONTACT}</a></p>
     ${cards}
     ${feedbackHTML()}
@@ -1158,6 +1249,7 @@ async function resume(orderId) {
   for (let attempt = 0; attempt < 8; attempt++) {
     const order = await supabase.from("calendar_orders").select("*").eq("id", orderId).maybeSingle();
     if (order.data && order.data.status === "paid") {
+      trackCalendar("pay_success_return", { kind: order.data.kind, order_id: orderId });
       if (order.data.kind === "digital") {
         show(`<section class="sheet"><p class="hint">${paidMessage(order.data)}</p><button class="go" id="dl" type="button">Скачать файл</button><button class="ghost" id="cab" type="button">В кабинет</button>${feedbackHTML()}</section>`);
         document.querySelector("#dl").addEventListener("click", () => renderFile(order.data));
@@ -1181,6 +1273,7 @@ async function resumeAfterMagicLink() {
   const { data } = await supabase.auth.getSession();
   if (!data.session) return false;
   history.replaceState(null, "", location.pathname + location.search);
+  trackCalendar("auth_success", { via: "magic_link" });
   if (draft.pendingKind) {
     const kind = draft.pendingKind;
     showPayPending(kind);
