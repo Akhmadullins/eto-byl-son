@@ -25,7 +25,7 @@ function templateById(id) {
 }
 
 function baseAssetSrc(id) {
-  const rev = { "v2-red": 3, "v2-white": 9, "v2-plain": 9 };
+  const rev = { "v2-red": 3, "v2-white": 10, "v2-plain": 10 };
   const q = rev[id] ? `?v=${rev[id]}` : "";
   return `assets/${id}-base.png${q}`;
 }
