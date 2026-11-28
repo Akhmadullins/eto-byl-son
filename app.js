@@ -74,6 +74,30 @@ async function trackCalendar(event, meta = {}) {
   }
 }
 
+async function loadAdminExports(accessToken) {
+  const response = await fetch(`${window.CAL_CONFIG.supabaseUrl}/functions/v1/admin-calendar-exports`, {
+    headers: {
+      apikey: window.CAL_CONFIG.anonKey,
+      Authorization: `Bearer ${accessToken}`,
+    },
+  });
+  if (!response.ok) return null;
+  return response.json();
+}
+
+function adminExportsHTML(data) {
+  if (!data?.orders?.length) {
+    return `<section class="admin-exports"><h3>Оплаченные файлы на сервере</h3><p class="hint">Пока нет загруженных PNG. Новые оплаты сохраняются после скачивания на том же устройстве.</p></section>`;
+  }
+  const rows = data.orders.map((order) => {
+    const file = order.download_url
+      ? `<a class="ghost" href="${order.download_url}" target="_blank" rel="noopener">PNG</a>`
+      : `<span class="hint">ещё не загружен</span>`;
+    return `<li>${order.email} · ${order.person_name || "—"} · ${order.amount} ₽ · ${file}</li>`;
+  }).join("");
+  return `<section class="admin-exports"><h3>Оплаченные файлы на сервере</h3><ul class="steps">${rows}</ul></section>`;
+}
+
 async function loadFunnelStats(accessToken) {
   const response = await fetch(`${window.CAL_CONFIG.supabaseUrl}/functions/v1/calendar-stats`, {
     headers: {
@@ -1067,10 +1091,11 @@ async function loadDraft(orderId) {
   });
 }
 
-async function renderFile(order) {
+async function buildCalendarBlob(order) {
   const saved = await loadDraft(order.id);
   if (saved) Object.assign(draft, saved);
   const template = templateById(order.template_id || draft.templateId);
+  if (!template) return null;
   const base = new Image();
   base.src = baseAssetSrc(template.id);
   await base.decode();
@@ -1126,7 +1151,10 @@ async function renderFile(order) {
   ctx.textBaseline = "top";
   for (const field of fieldsOf(template)) {
     const fontPx = (field.font ? dateBasePx : baseFontPx) * (field.scale || 1);
-    const text = draft[field.id] || "";
+    let value = draft[field.id] || "";
+    if (!value && field.id === "name") value = order.person_name || "";
+    if (!value && field.id === "callup") value = order.callup || "";
+    if (!value && field.id === "dembel") value = order.dembel || "";
     const x = field.x / 100 * width;
     const y = field.y / 100 * height + (field.dy || 0) * fontPx;
     const family = field.font ? `"${field.font}",Helvetica,Arial,sans-serif` : '"Jar Binks"';
@@ -1136,15 +1164,53 @@ async function renderFile(order) {
     if (field.bold && !field.font) {
       ctx.lineWidth = fontPx * 0.045;
       ctx.strokeStyle = ctx.fillStyle;
-      ctx.strokeText(text, x, y);
+      ctx.strokeText(value, x, y);
     }
-    ctx.fillText(text, x, y);
+    ctx.fillText(value, x, y);
   }
-  const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+  return new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+}
+
+async function uploadPaidExport(order) {
+  if (order.kind !== "digital" || order.status !== "paid" || order.export_path) return;
+  const blob = await buildCalendarBlob(order);
+  if (!blob) return;
+  const path = `${order.user_id}/${order.id}.png`;
+  const session = await supabase.auth.getSession();
+  if (!session.data.session) return;
+  const { error: upErr } = await supabase.storage.from("calendar-exports").upload(path, blob, {
+    contentType: "image/png",
+    upsert: true,
+  });
+  if (upErr) return;
+  await supabase.from("calendar_orders").update({ export_path: path }).eq("id", order.id);
+}
+
+async function renderFile(order) {
+  const blob = await buildCalendarBlob(order);
+  if (!blob) return;
   const link = document.createElement("a");
   link.href = URL.createObjectURL(blob);
   link.download = "kto-lyubit-tot-zhdet.png";
   link.click();
+  if (order.status === "paid" && order.kind === "digital") {
+    uploadPaidExport(order).catch(() => {});
+  }
+}
+
+async function syncOrderPayment(orderId) {
+  const session = await supabase.auth.getSession();
+  if (!session.data.session) return null;
+  const response = await fetch(`${window.CAL_CONFIG.supabaseUrl}/functions/v1/sync-calendar-payment`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      apikey: window.CAL_CONFIG.anonKey,
+      Authorization: `Bearer ${session.data.session.access_token}`,
+    },
+    body: JSON.stringify({ orderId }),
+  });
+  return response.json().catch(() => null);
 }
 
 function roundRect(ctx, x, y, w, h, r) {
@@ -1212,9 +1278,12 @@ async function renderCabinet() {
   }
   const orders = await supabase.from("calendar_orders").select("*").order("created_at", { ascending: false });
   let statsHTML = "";
+  let adminExports = "";
   if (session.data.session.user.email?.toLowerCase() === ADMIN_EMAIL) {
     const stats = await loadFunnelStats(session.data.session.access_token);
     if (stats?.funnel) statsHTML = funnelStatsHTML(stats);
+    const exports = await loadAdminExports(session.data.session.access_token);
+    if (exports) adminExports = adminExportsHTML(exports);
   }
   const cards = (orders.data || []).map((order) => {
     const template = templateById(order.template_id);
@@ -1234,6 +1303,7 @@ async function renderCabinet() {
   }).join("") || `<p class="hint">Заказов пока нет.</p>`;
   show(`<section class="orders"><h2>Кабинет</h2>
     ${statsHTML}
+    ${adminExports}
     <p class="contact">Почта для связи: <a href="mailto:${CONTACT}">${CONTACT}</a></p>
     ${cards}
     ${feedbackHTML()}
@@ -1255,10 +1325,12 @@ async function renderCabinet() {
 
 async function resume(orderId) {
   for (let attempt = 0; attempt < 8; attempt++) {
+    if (attempt >= 1) await syncOrderPayment(orderId);
     const order = await supabase.from("calendar_orders").select("*").eq("id", orderId).maybeSingle();
     if (order.data && order.data.status === "paid") {
       trackCalendar("pay_success_return", { kind: order.data.kind, order_id: orderId });
       if (order.data.kind === "digital") {
+        uploadPaidExport(order.data).catch(() => {});
         show(`<section class="sheet"><p class="hint">${paidMessage(order.data)}</p><button class="go" id="dl" type="button">Скачать файл</button><button class="ghost" id="cab" type="button">В кабинет</button>${feedbackHTML()}</section>`);
         document.querySelector("#dl").addEventListener("click", () => renderFile(order.data));
         document.querySelector("#cab").addEventListener("click", renderCabinet);
