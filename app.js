@@ -7,6 +7,7 @@ const VISITOR_KEY = "dmb-cal-visitor";
 const DRAFT_KEY = "dmb-cal-draft";
 const INTRO_KEY = "dmb-cal-intro";
 const INAPP_DISMISS_KEY = "dmb-cal-inapp-dismiss";
+const INAPP_FLAG_KEY = "dmb-cal-inapp";
 const supabase = createClient(window.CAL_CONFIG.supabaseUrl, window.CAL_CONFIG.anonKey);
 const app = document.querySelector("#app");
 const templates = window.CALENDARS;
@@ -1290,22 +1291,45 @@ async function resumeAfterMagicLink() {
   return true;
 }
 
-function isInAppBrowser() {
+function isMobileDevice() {
   const ua = navigator.userAgent || "";
-  return /Instagram|FBAN|FBAV|FB_IAB|Line\/|Twitter|Tweetie|TikTok|Snapchat|LinkedInApp|Telegram|VKApp|OkApp/i.test(ua)
-    || (/Android/i.test(ua) && /; wv\)|\bwv\b/i.test(ua));
+  return /iPhone|iPad|iPod|Android/i.test(ua);
 }
 
-function isStandaloneBrowser() {
+function isKnownInAppBrowser() {
   const ua = navigator.userAgent || "";
-  if (typeof navigator.standalone === "boolean" && navigator.standalone) return true;
-  if (!/iPhone|iPad|iPod|Android/i.test(ua)) return true;
-  if (isInAppBrowser()) return false;
-  if (/iPhone|iPad|iPod/i.test(ua) && /Safari/i.test(ua)
-      && !/CriOS|FxiOS|EdgiOS|OPiOS|GSA\//i.test(ua)) return true;
-  if (/Android/i.test(ua) && /Chrome\//i.test(ua) && !/; wv\)/i.test(ua)) return true;
-  if (/SamsungBrowser|Firefox\//i.test(ua)) return true;
-  return false;
+  return /Instagram|FBAN|FBAV|FB_IAB|Line\/|Twitter|Tweetie|TikTok|Snapchat|LinkedInApp|Telegram|VKApp|OkApp/i.test(ua)
+    || /DMBWebView|DMBApp|DmbShop/i.test(ua)
+    || (/Android/i.test(ua) && /; wv\)|\bwv\b/i.test(ua))
+    || Boolean(window.ReactNativeWebView);
+}
+
+function persistInAppFlag() {
+  const params = new URLSearchParams(location.search);
+  const fromUrl = params.get("inapp") === "1" || params.get("embed") === "1" || params.get("from") === "app";
+  if (fromUrl) {
+    try {
+      sessionStorage.setItem(INAPP_FLAG_KEY, "1");
+    } catch {
+      /* ignore */
+    }
+    params.delete("inapp");
+    params.delete("embed");
+    if (params.get("from") === "app") params.delete("from");
+    const qs = params.toString();
+    history.replaceState(null, "", location.pathname + (qs ? `?${qs}` : "") + location.hash);
+  }
+}
+
+function isEmbeddedWebContext() {
+  try {
+    if (sessionStorage.getItem(INAPP_FLAG_KEY) === "1") return true;
+  } catch {
+    /* ignore */
+  }
+  if (isKnownInAppBrowser()) return true;
+  /* WKWebView в своём приложении часто с UA как у Safari — на телефоне показываем плашку всегда */
+  return isMobileDevice();
 }
 
 function mountInAppHint() {
@@ -1313,7 +1337,7 @@ function mountInAppHint() {
   const link = document.querySelector("#inapp-open");
   const close = document.querySelector("#inapp-close");
   if (!bar || !link) return;
-  if (isStandaloneBrowser()) return;
+  if (!isEmbeddedWebContext()) return;
   try {
     if (sessionStorage.getItem(INAPP_DISMISS_KEY)) return;
   } catch {
@@ -1392,6 +1416,7 @@ function runIntro() {
 }
 
 async function boot() {
+  persistInAppFlag();
   loadLocal();
   await supabase.auth.getSession();
   if (await resumeAfterMagicLink()) return;
