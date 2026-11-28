@@ -178,9 +178,14 @@ img { max-width: 100%; display: block; }
   background: rgba(0, 0, 0, 0.03);
 }
 .poster .slot.v2-slot {
-  border-radius: 2.93%;
   background: transparent;
   transform: translateZ(0);
+}
+.poster.dark .slot.v2-slot {
+  border-radius: 2.93%;
+}
+.poster:not(.dark) .slot.v2-slot {
+  border-radius: 0;
 }
 .slot img {
   width: 100%;
