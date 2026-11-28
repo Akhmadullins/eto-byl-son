@@ -106,6 +106,8 @@ function ink(template) {
 function show(html) {
   stopPromoTimer();
   app.innerHTML = html;
+  const brand = document.querySelector("#home");
+  if (brand) brand.textContent = draft.screen === "catalog" ? "Кто любит, тот ждёт" : "Назад";
 }
 
 function saveLocal() {
@@ -154,11 +156,8 @@ function posterHTML(template, opts) {
   const photos = template.photos.map((slot) => {
     const photo = draft.photos[slot.id];
     const loading = photo && photo.loading;
-    const bleed = template.theme === "dark"
-      ? "position:absolute;left:-5%;top:-5%;width:110%;height:110%;max-width:none;"
-      : "";
     const inner = photo && !loading
-      ? `<img alt="" draggable="false" src="${photo.src}" style="${bleed}${photoStyle(photo)}">`
+      ? `<img alt="" draggable="false" src="${photo.src}" style="${photoStyle(photo)}">`
       : `<em>${loading ? "Загружаю…" : opts.interactive ? "Добавить фото" : ""}</em>`;
     const tag = opts.interactive ? "button" : "div";
     const busy = loading ? " busy" : "";
@@ -1200,7 +1199,21 @@ async function boot() {
   else renderCatalog();
 }
 
-document.querySelector("#home").addEventListener("click", renderCatalog);
+document.querySelector("#home").addEventListener("click", () => {
+  if (draft.screen === "preview") {
+    renderEditor();
+    return;
+  }
+  if (draft.screen === "address") {
+    renderPreview();
+    return;
+  }
+  if (draft.screen === "auth") {
+    askAddress();
+    return;
+  }
+  renderCatalog();
+});
 document.querySelector("#cabinet").addEventListener("click", renderCabinet);
 window.addEventListener("popstate", () => {
   if (draft.templateId && draft.screen === "preview") renderEditor();
