@@ -108,6 +108,7 @@ function baseAssetSrc(id) {
 const PROMO_UNTIL = Date.parse("2026-12-01T00:00:00+03:00");
 const PROMO_PRICE = 349;
 const REGULAR_PRICE = 549;
+const PRINT_PRICE = 1399;
 let promoTimerId = null;
 
 function isPromoActive() {
@@ -592,7 +593,7 @@ function renderPreview() {
       ${digitalPromoStripHTML()}
       <div class="actions pay-actions">
         <button class="go" id="file" type="button">${payFileCtaLabel()}</button>
-        <button class="ghost" id="print" type="button">Заказать печать A2 · 1199 ₽</button>
+        <button class="ghost" id="print" type="button">Заказать печать A2 · ${PRINT_PRICE} ₽ + доставка Ozon</button>
       </div>
       <p class="price-note dock-note">PNG в кабинете после оплаты. Вопросы: <a href="mailto:${CONTACT}">${CONTACT}</a></p>
     </footer>
@@ -843,16 +844,17 @@ function askAddress() {
   draft.screen = "address";
   saveLocal();
   show(`<section class="sheet">
-    <h2>Куда везти A2</h2>
-    <label>Город<input id="city" value="${draft.city}"></label>
-    <label>Адрес<textarea id="address" rows="3">${draft.address}</textarea></label>
-    <label>Телефон<input id="phone" value="${draft.phone}" inputmode="tel"></label>
+    <h2>Доставка в Ozon</h2>
+    <p class="hint">Печатаем A2 и отправляем в ближайший пункт выдачи Ozon. Стоимость доставки в сумму оплаты не входит — напишем на почту после оформления или уточним перед отправкой.</p>
+    <label>Город<input id="city" autocomplete="address-level2" placeholder="Например, Казань" value="${escHtml(draft.city)}"></label>
+    <label>Пункт Ozon<textarea id="address" rows="3" placeholder="Адрес ПВЗ или как на карте Ozon: улица, дом, номер пункта">${escHtml(draft.address)}</textarea></label>
+    <label>Телефон для курьера и связи<input id="phone" value="${escHtml(draft.phone)}" inputmode="tel" autocomplete="tel"></label>
     <div class="actions">
-      <button class="go" id="ship" type="button">Дальше к оплате · 1199 ₽</button>
+      <button class="go" id="ship" type="button">Дальше к оплате · ${PRINT_PRICE} ₽</button>
       <button class="ghost" id="back" type="button">Назад</button>
     </div>
     <p class="err" id="err"></p>
-    <p class="price-note">1199 ₽ — печать. Доставку посчитаем и напишем на твою почту. Я вижу заказ в базе и связываюсь сам, если нужно уточнить адрес.</p>
+    <p class="price-note">${PRINT_PRICE} ₽ — печать A2. Доставку Ozon оплачиваешь отдельно: сумму и ссылку пришлём на почту из заказа.</p>
   </section>`);
   document.querySelector("#back").addEventListener("click", renderPreview);
   document.querySelector("#ship").addEventListener("click", () => {
@@ -861,7 +863,7 @@ function askAddress() {
     draft.phone = document.querySelector("#phone").value.trim();
     saveLocal();
     if (!draft.city || !draft.address || !draft.phone) {
-      document.querySelector("#err").textContent = "Нужны город, адрес и телефон.";
+      document.querySelector("#err").textContent = "Нужны город, пункт Ozon и телефон.";
       return;
     }
     startPay("print");
@@ -882,7 +884,7 @@ async function startPay(kind) {
 }
 
 function payTitle(kind) {
-  if (kind === "print") return "печать A2 · 1199 ₽";
+  if (kind === "print") return `печать A2 · ${PRINT_PRICE} ₽`;
   return `файл · ${digitalPrice()} ₽`;
 }
 
@@ -998,7 +1000,7 @@ async function createAndPay(kind, session) {
     email: session.user.email,
     template_id: template.id,
     kind,
-    amount: kind === "print" ? 1199 : digitalPrice(),
+    amount: kind === "print" ? PRINT_PRICE : digitalPrice(),
     status: "pending",
     person_name: draft.name,
     callup: draft.callup,
@@ -1188,7 +1190,7 @@ function bindFeedback() {
 
 function paidMessage(order) {
   if (order.kind === "print") {
-    return `Печать A2 оплачена. Мы напишем на ${order.email} по доставке. Вопросы: ${CONTACT}`;
+    return `Печать A2 оплачена (${PRINT_PRICE} ₽). Отправим в указанный пункт Ozon; по стоимости доставки напишем на ${order.email}. Вопросы: ${CONTACT}`;
   }
   return `Файл готов. Нажми «Скачать» — это PNG без знака, под печать A2. Чек ЮKassa уйдёт на ${order.email}.`;
 }
@@ -1219,7 +1221,7 @@ async function renderCabinet() {
       <strong>${template ? template.title : order.template_id}</strong>
       <p>${order.kind === "print" ? "Печать A2" : "Файл"} · ${order.amount} ₽ · ${paid ? "оплачен" : "ждёт оплату"}</p>
       <p>${order.person_name || ""} · ${order.callup || ""} – ${order.dembel || ""}</p>
-      ${order.address ? `<p>${order.city}, ${order.address}, ${order.phone}</p>` : ""}
+      ${order.address ? `<p>Ozon: ${order.city} — ${order.address} · ${order.phone}</p>` : ""}
       ${note}
       ${file}
     </article>`;
