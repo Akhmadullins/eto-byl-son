@@ -185,7 +185,7 @@ img { max-width: 100%; display: block; }
   border-radius: 2.93%;
 }
 .poster:not(.dark) .slot.v2-slot {
-  border-radius: 0;
+  border-radius: 2.93%;
 }
 .slot img {
   width: 100%;
