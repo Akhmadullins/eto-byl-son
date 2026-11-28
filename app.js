@@ -163,7 +163,8 @@ function posterHTML(template, opts) {
     const tag = opts.interactive ? "button" : "div";
     const busy = loading ? " busy" : "";
     const ready = photo && !loading && opts.interactive ? " ready" : "";
-    return `<${tag} class="slot${busy}${ready}" data-slot="${slot.id}" type="button" style="left:${slot.x}%;top:${slot.y}%;width:${slot.w}%;height:${slot.h}%">${inner}</${tag}>`;
+    const v2slot = template.group === "variant2" ? " v2-slot" : "";
+    return `<${tag} class="slot${v2slot}${busy}${ready}" data-slot="${slot.id}" type="button" style="left:${slot.x}%;top:${slot.y}%;width:${slot.w}%;height:${slot.h}%">${inner}</${tag}>`;
   }).join("");
   const texts = fieldsOf(template).map((field) => {
     const value = draft[field.id] || "";
@@ -972,9 +973,11 @@ async function renderFile(order) {
     const dy = slot.y / 100 * height;
     const dw = slot.w / 100 * width;
     const dh = slot.h / 100 * height;
+    const corner = template.group === "variant2" && window.V2_SLOT_RADIUS
+      ? dw * window.V2_SLOT_RADIUS
+      : dw * 0.03;
     ctx.save();
-    ctx.beginPath();
-    ctx.rect(dx, dy, dw, dh);
+    roundRect(ctx, dx, dy, dw, dh, corner);
     ctx.clip();
     const scale = Math.max(dw / image.width, dh / image.height) * photoZoom(photo);
     const sw = dw / scale;
