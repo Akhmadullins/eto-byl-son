@@ -25,7 +25,7 @@ function templateById(id) {
 }
 
 function baseAssetSrc(id) {
-  const q = id === "v2-red" ? "?v=2" : "";
+  const q = id.startsWith("v2-") ? "?v=3" : "";
   return `assets/${id}-base.png${q}`;
 }
 
@@ -1041,18 +1041,13 @@ async function renderFile(order) {
     const image = new Image();
     image.src = photo.src;
     await image.decode();
-    const pad = template.id === "v2-red" ? 0.022 : 0;
-    let dx = slot.x / 100 * width;
-    let dy = slot.y / 100 * height;
-    let dw = slot.w / 100 * width;
-    let dh = slot.h / 100 * height;
-    dx -= dw * pad;
-    dy -= dh * pad;
-    dw *= 1 + pad * 2;
-    dh *= 1 + pad * 2;
-    const corner = template.id === "v2-red" ? dw * 0.041 : dw * 0.03;
+    const dx = slot.x / 100 * width;
+    const dy = slot.y / 100 * height;
+    const dw = slot.w / 100 * width;
+    const dh = slot.h / 100 * height;
     ctx.save();
-    roundRect(ctx, dx, dy, dw, dh, corner);
+    ctx.beginPath();
+    ctx.rect(dx, dy, dw, dh);
     ctx.clip();
     const scale = Math.max(dw / image.width, dh / image.height) * photoZoom(photo);
     const sw = dw / scale;

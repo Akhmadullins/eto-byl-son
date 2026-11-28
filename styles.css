@@ -172,30 +172,10 @@ img { max-width: 100%; display: block; }
   position: absolute;
   z-index: 0;
   overflow: hidden;
-  border-radius: 14px;
+  border-radius: 0;
   padding: 0;
   border: 0;
-  background: rgba(180, 0, 0, 0.04);
-  transform: translateZ(0);
-  -webkit-mask-image: -webkit-radial-gradient(white, black);
-}
-.poster.dark .slot {
-  z-index: 2;
-  background: rgba(255, 255, 255, 0.08);
-  border-radius: 16px;
-  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.85);
-}
-.poster.dark .slot.ready,
-.poster.dark .slot.busy {
-  background: transparent;
-  box-shadow: none;
-}
-.poster.dark .slot img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  max-width: none;
+  background: rgba(0, 0, 0, 0.03);
 }
 .slot img {
   width: 100%;
@@ -238,7 +218,6 @@ img { max-width: 100%; display: block; }
   letter-spacing: 0.02em;
 }
 .poster.dark .on-poster { color: white; }
-.poster.dark .slot em { color: white; }
 
 .actions { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
 .go, .ghost {

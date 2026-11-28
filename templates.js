@@ -1,3 +1,18 @@
+// Окна чуть больше прозрачных дырок в базе, без своего скругления: край задаёт PNG.
+const V2_PHOTOS = [
+  { id: "photo-1", x: 8.9, y: 17.05, w: 39.0, h: 32.9 },
+  { id: "photo-2", x: 8.7, y: 52.7, w: 39.3, h: 32.95 }
+];
+// Надписи только сверху. Координаты — по чернилам на листе 2200×1562.
+const V2_SCRIPT_RED = [
+  { src: "assets/v2-ink-love.png", x: 2.3, y: 1.75, w: 46.7, h: 27.25 },
+  { src: "assets/v2-ink-wait.png", x: 10.15, y: 71.1, w: 46.5, h: 24.45 }
+];
+const V2_SCRIPT_WHITE = [
+  { src: "assets/v2-red-love.png", x: 2.23, y: 1.75, w: 46.75, h: 27.35 },
+  { src: "assets/v2-red-wait.png", x: 10.18, y: 71.13, w: 46.5, h: 24.4 }
+];
+
 window.CALENDARS = [
   { id: "v1-frame", group: "variant1", title: "С рамкой", theme: "light", photos: [], hint: "" },
   { id: "v1-white", group: "variant1", title: "Белый фон", theme: "light", photos: [], hint: "" },
@@ -9,10 +24,8 @@ window.CALENDARS = [
     title: "Без рамки",
     theme: "light",
     hint: "Лучше горизонтальные фото в оба окна.",
-    photos: [
-      { id: "photo-1", x: 9, y: 17.35, w: 38.73, h: 32.59 },
-      { id: "photo-2", x: 9, y: 52.88, w: 38.73, h: 32.59 }
-    ]
+    photos: V2_PHOTOS,
+    scripts: V2_SCRIPT_RED
   },
   {
     id: "v2-white",
@@ -20,10 +33,8 @@ window.CALENDARS = [
     title: "Белый",
     theme: "light",
     hint: "Лучше горизонтальные фото в оба окна.",
-    photos: [
-      { id: "photo-1", x: 9, y: 17.35, w: 38.73, h: 32.59 },
-      { id: "photo-2", x: 9, y: 52.88, w: 38.73, h: 32.59 }
-    ]
+    photos: V2_PHOTOS,
+    scripts: V2_SCRIPT_RED
   },
   {
     id: "v2-red",
@@ -31,15 +42,8 @@ window.CALENDARS = [
     title: "Красный",
     theme: "dark",
     hint: "Лучше горизонтальные фото в оба окна.",
-    photos: [
-      { id: "photo-1", x: 8.26, y: 18.1, w: 38.9, h: 32.62 },
-      { id: "photo-2", x: 8.3, y: 52.94, w: 38.9, h: 32.62 }
-    ],
-    // «кто любит» / «тот ждёт» — белые надписи поверх фото. Координаты из замеров, размер PNG ÷ 2 к артборду.
-    scripts: [
-      { src: "assets/v2-red-love.png", x: pct(164.56, 7087), y: pct(94.29, 5032), w: pct(3313, 7087), h: pct(1376, 5032) },
-      { src: "assets/v2-red-wait.png", x: pct(722.67, 7087), y: pct(3579.41, 5032), w: pct(3297, 7087), h: pct(1244.5, 5032) }
-    ]
+    photos: V2_PHOTOS,
+    scripts: V2_SCRIPT_WHITE
   }
 ];
 
