@@ -1097,6 +1097,43 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
+function feedbackHTML() {
+  return `<form class="feedback" id="feedback">
+    <h2>Поделитесь</h2>
+    <p>Удобно ли вам было сделать заказ?</p>
+    <div class="feedback-choices">
+      <button type="button" data-feel="Удобно">Удобно</button>
+      <button type="button" data-feel="Так себе">Так себе</button>
+      <button type="button" data-feel="Неудобно">Неудобно</button>
+    </div>
+    <textarea name="note" rows="3" placeholder="Что было понятно, а что мешало"></textarea>
+    <button class="go" type="submit">Отправить</button>
+  </form>`;
+}
+
+function bindFeedback() {
+  const form = document.querySelector("#feedback");
+  if (!form) return;
+  let feel = "";
+  form.querySelectorAll("[data-feel]").forEach((button) => {
+    button.addEventListener("click", () => {
+      feel = button.dataset.feel;
+      form.querySelectorAll("[data-feel]").forEach((item) => item.classList.toggle("on", item === button));
+    });
+  });
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const note = form.note.value.trim();
+    if (!feel && !note) {
+      feel = "Без оценки";
+    }
+    const subject = encodeURIComponent("Календарь: удобно ли было заказать");
+    const body = encodeURIComponent(`Оценка: ${feel || "не выбрана"}\n\n${note}`);
+    form.outerHTML = `<p class="hint feedback-thanks">Спасибо, это помогает доделать конструктор.</p>`;
+    location.href = `mailto:${CONTACT}?subject=${subject}&body=${body}`;
+  });
+}
+
 function paidMessage(order) {
   if (order.kind === "print") {
     return `Печать A2 оплачена. Мы напишем на ${order.email} по доставке. Вопросы: ${CONTACT}`;
@@ -1133,8 +1170,10 @@ async function renderCabinet() {
   show(`<section class="orders"><h2>Кабинет</h2>
     <p class="contact">Почта для связи: <a href="mailto:${CONTACT}">${CONTACT}</a></p>
     ${cards}
+    ${feedbackHTML()}
     <div class="actions"><button class="go" id="more" type="button">Сделать ещё один</button></div>
   </section>`);
+  bindFeedback();
   document.querySelector("#more").addEventListener("click", () => {
     draft.templateId = null;
     draft.photos = {};
@@ -1153,13 +1192,15 @@ async function resume(orderId) {
     const order = await supabase.from("calendar_orders").select("*").eq("id", orderId).maybeSingle();
     if (order.data && order.data.status === "paid") {
       if (order.data.kind === "digital") {
-        show(`<section class="sheet"><p class="hint">${paidMessage(order.data)}</p><button class="go" id="dl" type="button">Скачать файл</button><button class="ghost" id="cab" type="button">В кабинет</button></section>`);
+        show(`<section class="sheet"><p class="hint">${paidMessage(order.data)}</p><button class="go" id="dl" type="button">Скачать файл</button><button class="ghost" id="cab" type="button">В кабинет</button>${feedbackHTML()}</section>`);
         document.querySelector("#dl").addEventListener("click", () => renderFile(order.data));
         document.querySelector("#cab").addEventListener("click", renderCabinet);
+        bindFeedback();
         return;
       }
-      show(`<section class="sheet"><p class="hint">${paidMessage(order.data)}</p><button class="go" id="cab" type="button">В кабинет</button></section>`);
+      show(`<section class="sheet"><p class="hint">${paidMessage(order.data)}</p><button class="go" id="cab" type="button">В кабинет</button>${feedbackHTML()}</section>`);
       document.querySelector("#cab").addEventListener("click", renderCabinet);
+      bindFeedback();
       return;
     }
     await new Promise((resolve) => setTimeout(resolve, 1500));
