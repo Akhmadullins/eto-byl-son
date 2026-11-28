@@ -100,7 +100,7 @@ function funnelStatsHTML(stats) {
 }
 
 function baseAssetSrc(id) {
-  const rev = { "v2-red": 3, "v2-white": 12, "v2-plain": 12, "v1-env-black": 1 };
+  const rev = { "v2-red": 3, "v2-white": 12, "v2-plain": 12 };
   const q = rev[id] ? `?v=${rev[id]}` : "";
   return `assets/${id}-base.png${q}`;
 }
