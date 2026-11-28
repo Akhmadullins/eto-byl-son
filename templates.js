@@ -7,9 +7,13 @@ const V2_PHOTOS_RED = [
 const V2_SLOT_RADIUS = 160 / (0.3873 * 14174);
 window.V2_SLOT_RADIUS = V2_SLOT_RADIUS;
 // Внутренняя зона база2 (чекер → прозрачность), рамка остаётся в PNG.
-const V2_PHOTOS_LIGHT = [
+const V2_PHOTOS_WHITE = [
   { id: "photo-1", x: 9.1, y: 17.42, w: 38.62, h: 22.48 },
   { id: "photo-2", x: 9.1, y: 41.05, w: 38.62, h: 44.32 }
+];
+const V2_PHOTOS_PLAIN = [
+  { id: "photo-1", x: 7.1, y: 12.05, w: 42.85, h: 27.85 },
+  { id: "photo-2", x: 7.1, y: 40.05, w: 42.85, h: 47.85 }
 ];
 // Надписи только сверху. Координаты — по чернилам на листе 2200×1562.
 const V2_SCRIPT_RED = [
@@ -32,7 +36,7 @@ window.CALENDARS = [
     title: "Без рамки",
     theme: "light",
     hint: "Лучше горизонтальные фото в оба окна.",
-    photos: V2_PHOTOS_LIGHT,
+    photos: V2_PHOTOS_PLAIN,
     scripts: V2_SCRIPT_RED
   },
   {
@@ -41,7 +45,7 @@ window.CALENDARS = [
     title: "Белый",
     theme: "light",
     hint: "Лучше горизонтальные фото в оба окна.",
-    photos: V2_PHOTOS_LIGHT,
+    photos: V2_PHOTOS_WHITE,
     scripts: V2_SCRIPT_RED
   },
   {
