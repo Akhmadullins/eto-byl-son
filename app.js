@@ -180,9 +180,13 @@ function posterHTML(template, opts) {
   }).join("");
   const wmClass = opts.watermark ? " wm-editor" : "";
   const mark = opts.watermark ? `<img class="wm${wmClass}" alt="" src="assets/watermark.png">` : "";
+  const scripts = (template.scripts || []).map((layer) =>
+    `<img class="script" alt="" src="${layer.src}" style="left:${layer.x}%;top:${layer.y}%;width:${layer.w}%;height:${layer.h}%">`
+  ).join("");
   return `<div class="poster ${template.theme}" data-id="${template.id}">
     ${photos}
     <img class="base" alt="" src="${baseAssetSrc(template.id)}">
+    ${scripts}
     ${texts}
     ${mark}
   </div>`;
@@ -1059,6 +1063,18 @@ async function renderFile(order) {
     ctx.restore();
   }
   ctx.drawImage(base, 0, 0, width, height);
+  for (const layer of template.scripts || []) {
+    const script = new Image();
+    script.src = layer.src;
+    await script.decode();
+    ctx.drawImage(
+      script,
+      layer.x / 100 * width,
+      layer.y / 100 * height,
+      layer.w / 100 * width,
+      layer.h / 100 * height
+    );
+  }
   await document.fonts.load('40px "Jar Binks"');
   await document.fonts.load('40px "Helvetica Neue"');
   const baseFontPx = width * 0.018;

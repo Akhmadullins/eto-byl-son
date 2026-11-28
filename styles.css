@@ -162,7 +162,12 @@ img { max-width: 100%; display: block; }
   height: 100%;
 }
 .poster .base { z-index: 1; pointer-events: none; }
-.poster .wm { z-index: 3; pointer-events: none; }
+.poster .script {
+  position: absolute;
+  z-index: 3;
+  pointer-events: none;
+}
+.poster .wm { z-index: 4; pointer-events: none; }
 .slot {
   position: absolute;
   z-index: 0;
