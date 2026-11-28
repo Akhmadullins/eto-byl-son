@@ -2,7 +2,7 @@ import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 
 const CONTACT = "wshp.no1@gmail.com";
 const ADMIN_EMAIL = "wshp.no1@gmail.com";
-const ANALYTICS_ID = 113666212;
+const METRIKA_IDS = [114415095, 113666212];
 const VISITOR_KEY = "dmb-cal-visitor";
 const DRAFT_KEY = "dmb-cal-draft";
 const INTRO_KEY = "dmb-cal-intro";
@@ -44,7 +44,8 @@ function visitorId() {
 }
 
 function metrikaGoal(name) {
-  if (typeof ym === "function") ym(ANALYTICS_ID, "reachGoal", name);
+  if (typeof ym !== "function") return;
+  for (const id of METRIKA_IDS) ym(id, "reachGoal", name);
 }
 
 async function trackCalendar(event, meta = {}) {
@@ -98,7 +99,7 @@ function funnelStatsHTML(stats) {
       <li><span>Оплачено</span><strong>${f.pay_success}</strong></li>
       <li><span>В процессе</span><strong>${f.pay_pending}</strong></li>
     </ul>
-    <p class="hint">Обновлено: ${new Date(stats.updated_at).toLocaleString("ru-RU")}. Дубль в Метрике 113666212.</p>
+    <p class="hint">Обновлено: ${new Date(stats.updated_at).toLocaleString("ru-RU")}. Дубль в Метрике: dmbstory 114415095, dmb 113666212.</p>
   </section>`;
 }
 
