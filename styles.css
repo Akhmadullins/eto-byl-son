@@ -322,6 +322,80 @@ img { max-width: 100%; display: block; }
   text-align: center;
   letter-spacing: -0.01em;
 }
+.reviews {
+  margin: 12px 16px 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #faf9f7;
+  border: 1px solid #ebe6df;
+}
+.reviews h3 {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.review-item {
+  margin: 10px 0 0;
+  padding: 0;
+  border: 0;
+}
+.review-item p {
+  margin: 0 0 4px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.review-item footer {
+  font-size: 12px;
+  color: #8a8278;
+}
+.pay-checkout {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.pay-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #5c554c;
+}
+.pay-field input {
+  font-weight: 460;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid #ddd6cc;
+  font-size: 16px;
+}
+.pay-field--promo input {
+  max-width: 140px;
+}
+.pay-short-hint {
+  margin: 0 0 10px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.pay-actions--compact {
+  margin: 8px 0;
+}
+.funnel-days {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 0;
+  font-size: 12px;
+}
+.funnel-days li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px 0;
+  border-top: 1px solid #ebe6df;
+}
+.funnel-days em {
+  font-style: normal;
+  color: #6f675e;
+}
 .preview .zoom-hint {
   margin-bottom: 6px;
   font-size: 12px;

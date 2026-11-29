@@ -4,11 +4,31 @@ const CONTACT = "wshp.no1@gmail.com";
 const ADMIN_EMAIL = "wshp.no1@gmail.com";
 const METRIKA_IDS = [114415095, 113666212];
 const VISITOR_KEY = "dmb-cal-visitor";
+const AUTH_TRACKED_KEY = "dmb-cal-auth-tracked";
 const DRAFT_KEY = "dmb-cal-draft";
 const INTRO_KEY = "dmb-cal-intro";
 const INAPP_DISMISS_KEY = "dmb-cal-inapp-dismiss";
 const INAPP_FLAG_KEY = "dmb-cal-inapp";
 const supabase = createClient(window.CAL_CONFIG.supabaseUrl, window.CAL_CONFIG.anonKey);
+
+function trackAuthSuccess(via, userId) {
+  if (!userId) return;
+  try {
+    const key = `${AUTH_TRACKED_KEY}:${userId}`;
+    if (sessionStorage.getItem(key)) return;
+    sessionStorage.setItem(key, "1");
+  } catch {
+    /* ignore */
+  }
+  trackCalendar("auth_success", { via });
+}
+
+supabase.auth.onAuthStateChange((event, session) => {
+  if (event === "SIGNED_IN" && session?.user?.id) {
+    trackAuthSuccess("session", session.user.id);
+  }
+});
+
 const app = document.querySelector("#app");
 const templates = window.CALENDARS;
 
@@ -24,7 +44,11 @@ const draft = {
   phone: "",
   zoom: 165,
   pendingKind: null,
+  promoCode: "",
 };
+
+const CHAT_PROMO_CODE = "67";
+const CHAT_PROMO_DISCOUNT = 100;
 
 function templateById(id) {
   return templates.find((item) => item.id === id);
@@ -118,13 +142,29 @@ function funnelStatsHTML(stats) {
       <li><span>Открытий макета</span><strong>${f.constructor_opens}</strong></li>
       <li><span>Регистрация</span><strong>${f.registrations}</strong><em>по почте</em></li>
       <li><span>Превью / пэйвол</span><strong>${f.preview_opens}</strong></li>
+      <li><span>Лист HD готов</span><strong>${f.preview_raster_ready ?? "—"}</strong></li>
+      <li><span>Письмо входа</span><strong>${f.auth_email_sent ?? "—"}</strong></li>
+      <li><span>Вошли (уники)</span><strong>${f.auth_success_users ?? "—"}</strong></li>
       <li><span>Нажали оплату</span><strong>${f.pay_clicks}</strong></li>
       <li><span>Попытки (заказы)</span><strong>${f.pay_attempts}</strong></li>
       <li><span>Оплачено</span><strong>${f.pay_success}</strong></li>
       <li><span>В процессе</span><strong>${f.pay_pending}</strong></li>
     </ul>
     <p class="hint">Обновлено: ${new Date(stats.updated_at).toLocaleString("ru-RU")}. Дубль в Метрике: dmbstory 114415095, dmb 113666212.</p>
+    ${funnelDailyHTML(stats.daily)}
   </section>`;
+}
+
+function funnelDailyHTML(daily) {
+  if (!daily?.length) return "";
+  const rows = daily.map((row) => {
+    const day = String(row.day ?? "").slice(0, 10);
+    return `<li><span>${day}</span><strong>констр. ${row.constructor_open ?? 0}</strong>`
+      + `<em>превью ${row.preview_open ?? 0}</em>`
+      + `<em>HD ${row.preview_raster_ready ?? 0}</em>`
+      + `<em>оплата ${row.pay_click ?? 0}</em></li>`;
+  }).join("");
+  return `<h4>Последние дни (МСК)</h4><ul class="funnel-days">${rows}</ul>`;
 }
 
 function baseAssetSrc(id) {
@@ -143,8 +183,29 @@ function isPromoActive() {
   return Date.now() < PROMO_UNTIL;
 }
 
+function chatPromoApplied() {
+  return String(draft.promoCode ?? "").trim() === CHAT_PROMO_CODE;
+}
+
 function digitalPrice() {
-  return isPromoActive() ? PROMO_PRICE : REGULAR_PRICE;
+  let price = isPromoActive() ? PROMO_PRICE : REGULAR_PRICE;
+  if (chatPromoApplied()) price = Math.max(1, price - CHAT_PROMO_DISCOUNT);
+  return price;
+}
+
+function reviewsHTML() {
+  const items = (window.CAL_REVIEWS || []).filter((item) => item && item.quote);
+  if (!items.length) {
+    return `<section class="reviews reviews--empty" aria-label="Отзывы">
+      <h3>Отзывы</h3>
+      <p class="hint">Публикуем только реальные цитаты с согласия покупателя — без выдумок. Готовы поделиться? <a href="mailto:${CONTACT}">${CONTACT}</a></p>
+    </section>`;
+  }
+  const blocks = items.map((item) => (
+    `<blockquote class="review-item"><p>${escHtml(item.quote)}</p>`
+    + `<footer>— ${escHtml(item.name || "покупатель")}${item.detail ? `, ${escHtml(item.detail)}` : ""}</footer></blockquote>`
+  )).join("");
+  return `<section class="reviews" aria-label="Отзывы"><h3>Отзывы</h3>${blocks}</section>`;
 }
 
 function promoMsLeft() {
@@ -244,6 +305,8 @@ function saveLocal() {
       phone: draft.phone,
       zoom: draft.zoom,
       photos: draft.photos,
+      pendingKind: draft.pendingKind,
+      promoCode: draft.promoCode,
     }));
   } catch (e) {}
 }
@@ -611,18 +674,34 @@ function renderPreview() {
         </div>
       </div>
     </div>
+    ${reviewsHTML()}
     <footer class="pay-dock">
       ${digitalPromoDockLineHTML()}
+      <div class="pay-checkout" id="pay-email-row">
+        <label class="pay-field">Почта<input type="email" id="pay-email" autocomplete="email" placeholder="для файла и чека"></label>
+        <label class="pay-field pay-field--promo">Промокод<input type="text" id="promo-code" maxlength="12" value="${escHtml(draft.promoCode || "")}" placeholder="67 для чата" autocapitalize="off"></label>
+      </div>
+      <p class="hint pay-short-hint">Почта и оплата на этом экране: письмо <strong>Sign in</strong> → ЮKassa. Для чата: код <strong>67</strong> (−100 ₽).</p>
       <div class="actions pay-actions">
         <button class="go" id="file" type="button">${payFileCtaLabel()}</button>
         <button class="ghost" id="print" type="button">Заказать печать A2 · ${PRINT_PRICE} ₽</button>
       </div>
-      <p class="price-note dock-note">PNG в кабинете · <a href="mailto:${CONTACT}">${CONTACT}</a></p>
+      <p class="err" id="pay-err"></p>
+      <p class="price-note dock-note">PNG в кабинете. <a href="promo-67.html" target="_blank" rel="noopener">Карточка промо</a> · <a href="mailto:${CONTACT}">${CONTACT}</a></p>
     </footer>
   </section>`);
+  const promoInput = document.querySelector("#promo-code");
+  const syncPromo = () => {
+    draft.promoCode = (promoInput?.value || "").trim();
+    saveLocal();
+    const fileBtn = document.querySelector("#file");
+    if (fileBtn) fileBtn.textContent = payFileCtaLabel();
+  };
+  promoInput?.addEventListener("input", syncPromo);
+  promoInput?.addEventListener("change", syncPromo);
   document.querySelector("#file").addEventListener("click", () => {
     trackCalendar("pay_click", { kind: "digital" });
-    startPay("digital");
+    startDigitalPayFromPreview();
   });
   document.querySelector("#print").addEventListener("click", () => {
     trackCalendar("pay_click", { kind: "print" });
@@ -897,15 +976,44 @@ function askAddress() {
 
 async function startPay(kind) {
   draft.pendingKind = kind;
-  draft.screen = "auth";
+  draft.screen = kind === "digital" ? "preview" : "auth";
   saveLocal();
   const session = await supabase.auth.getSession();
   if (!session.data.session) {
+    if (kind === "digital") {
+      await startDigitalPayFromPreview();
+      return;
+    }
     renderAuth(false);
     return;
   }
   showPayPending(kind);
   await createAndPay(kind, session.data.session);
+}
+
+async function startDigitalPayFromPreview() {
+  draft.pendingKind = "digital";
+  saveLocal();
+  const session = await supabase.auth.getSession();
+  if (session.data.session) {
+    showPayPending("digital");
+    await createAndPay("digital", session.data.session);
+    return;
+  }
+  const err = document.querySelector("#pay-err");
+  const email = (document.querySelector("#pay-email")?.value || "").trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    if (err) err.textContent = "Укажите почту на этом экране — без отдельного шага.";
+    document.querySelector("#pay-email")?.focus();
+    return;
+  }
+  draft.promoCode = (document.querySelector("#promo-code")?.value || "").trim();
+  saveLocal();
+  authEmail = email;
+  if (err) err.textContent = "Отправляем письмо…";
+  const ok = await deliverAuthEmail(email);
+  if (!ok) return;
+  showPreviewAuthWait();
 }
 
 function payTitle(kind) {
@@ -985,18 +1093,7 @@ function authFetchError(error) {
   return msg || "Письмо не отправилось";
 }
 
-async function sendAuthCode() {
-  const emailInput = document.querySelector("#email");
-  const err = document.querySelector("#err");
-  const email = (emailInput ? emailInput.value : authEmail).trim().toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    err.textContent = "Нужна почта.";
-    return;
-  }
-  authEmail = email;
-  const button = document.querySelector("#send-code") || document.querySelector("#resend");
-  if (button) button.disabled = true;
-  err.textContent = "Отправляем письмо…";
+async function deliverAuthEmail(email) {
   try {
     const response = await fetch(`${window.CAL_CONFIG.supabaseUrl}/functions/v1/request-calendar-auth`, {
       method: "POST",
@@ -1008,20 +1105,62 @@ async function sendAuthCode() {
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
-      err.textContent = data.message || "Письмо не отправилось";
-      return;
+      return { ok: false, message: data.message || "Письмо не отправилось" };
     }
-    renderAuth(true);
+    trackCalendar("auth_email_sent", { for_pay: Boolean(draft.pendingKind) });
+    return { ok: true };
   } catch (error) {
-    err.textContent = authFetchError(error);
-  } finally {
-    if (button) button.disabled = false;
+    return { ok: false, message: authFetchError(error) };
   }
 }
 
+function showPreviewAuthWait() {
+  const row = document.querySelector("#pay-email-row");
+  if (!row) {
+    renderAuth(true);
+    return;
+  }
+  row.innerHTML = `<p class="hint pay-wait-letter"><strong>Письмо на ${escHtml(authEmail)}.</strong> Нажмите <strong>Sign in</strong> в письме — откроется оплата (${digitalPrice()} ₽).</p>
+    <div class="actions pay-actions pay-actions--compact">
+      <button type="button" class="ghost" id="resend-inline">Прислать ещё раз</button>
+    </div>
+    <label class="pay-field">Цифры из письма (если нет кнопки)<input type="text" id="otp-inline" inputmode="numeric" autocomplete="one-time-code" maxlength="8"></label>
+    <button type="button" class="go" id="verify-inline">Войти по цифрам</button>`;
+  document.querySelector("#resend-inline")?.addEventListener("click", () => sendAuthCode());
+  document.querySelector("#verify-inline")?.addEventListener("click", () => verifyAuthCode());
+  const err = document.querySelector("#pay-err");
+  if (err) err.textContent = "";
+}
+
+async function sendAuthCode() {
+  const emailInput = document.querySelector("#email");
+  const err = document.querySelector("#err") || document.querySelector("#pay-err");
+  const email = (emailInput ? emailInput.value : authEmail).trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    if (err) err.textContent = "Нужна почта.";
+    return;
+  }
+  authEmail = email;
+  const button = document.querySelector("#send-code") || document.querySelector("#resend") || document.querySelector("#resend-inline");
+  if (button) button.disabled = true;
+  if (err) err.textContent = "Отправляем письмо…";
+  const result = await deliverAuthEmail(email);
+  if (!result.ok) {
+    if (err) err.textContent = result.message;
+    if (button) button.disabled = false;
+    return;
+  }
+  if (document.querySelector("#pay-email-row") && draft.pendingKind === "digital") {
+    showPreviewAuthWait();
+  } else {
+    renderAuth(true);
+  }
+  if (button) button.disabled = false;
+}
+
 async function verifyAuthCode() {
-  const err = document.querySelector("#err");
-  const token = document.querySelector("#otp").value.trim().replace(/\s+/g, "");
+  const err = document.querySelector("#err") || document.querySelector("#pay-err");
+  const token = (document.querySelector("#otp") || document.querySelector("#otp-inline"))?.value.trim().replace(/\s+/g, "");
   if (!token) {
     err.textContent = "Сначала откройте письмо и нажмите Sign in (войти). Если в письме есть только цифры — введите их в поле выше.";
     return;
@@ -1035,7 +1174,7 @@ async function verifyAuthCode() {
     err.textContent = auth.error ? auth.error.message : "Цифры не подошли. Попробуйте нажать Sign in в письме или запросите письмо снова.";
     return;
   }
-  trackCalendar("auth_success", { via: "otp" });
+  trackAuthSuccess("otp", auth.data.session.user.id);
   if (draft.pendingKind) {
     showPayPending(draft.pendingKind);
     await createAndPay(draft.pendingKind, auth.data.session);
@@ -1059,6 +1198,7 @@ async function createAndPay(kind, session) {
     city: draft.city,
     address: draft.address,
     phone: draft.phone,
+    promo_code: chatPromoApplied() ? CHAT_PROMO_CODE : null,
   }).select("id").single();
   if (inserted.error) {
     show(`<section class="sheet"><p class="err">${inserted.error.message}</p></section>`);
@@ -1205,6 +1345,7 @@ async function buildCalendarBlob(order, opts = {}) {
 async function mountPreviewRaster(template) {
   const sheet = document.querySelector("#zoom-sheet");
   if (!sheet) return;
+  const t0 = performance.now();
   const blob = await buildCalendarBlob(
     {
       id: "preview",
@@ -1215,7 +1356,10 @@ async function mountPreviewRaster(template) {
     },
     { watermark: true, width: 2800 },
   );
-  if (!sheet.isConnected || !blob) return;
+  if (!sheet.isConnected || !blob) {
+    trackCalendar("preview_raster_error", { ms: Math.round(performance.now() - t0) });
+    return;
+  }
   const prev = sheet.querySelector("img.preview-raster");
   if (prev?.src) URL.revokeObjectURL(prev.src);
   const url = URL.createObjectURL(blob);
@@ -1224,7 +1368,11 @@ async function mountPreviewRaster(template) {
   img.alt = "Лист календаря";
   img.draggable = false;
   img.src = url;
-  img.onload = () => document.querySelector("#zoom")?.dispatchEvent(new Event("preview-raster-ready"));
+  img.onload = () => {
+    trackCalendar("preview_raster_ready", { ms: Math.round(performance.now() - t0) });
+    document.querySelector("#zoom")?.dispatchEvent(new Event("preview-raster-ready"));
+  };
+  img.onerror = () => trackCalendar("preview_raster_error", { ms: Math.round(performance.now() - t0) });
   sheet.replaceChildren(img);
 }
 
@@ -1436,7 +1584,7 @@ async function resumeAfterMagicLink() {
   const { data } = await supabase.auth.getSession();
   if (!data.session) return false;
   history.replaceState(null, "", location.pathname + location.search);
-  trackCalendar("auth_success", { via: "magic_link" });
+  trackAuthSuccess("magic_link", data.session.user.id);
   if (draft.pendingKind) {
     const kind = draft.pendingKind;
     showPayPending(kind);
