@@ -980,6 +980,14 @@ function renderAuth(otpStep) {
   if (back) back.addEventListener("click", renderPreview);
 }
 
+function authFetchError(error) {
+  const msg = String(error?.message ?? error ?? "");
+  if (/failed to fetch|load failed|networkerror/i.test(msg)) {
+    return "Сеть не достучалась до сервера. Попробуйте: 1) открыть конструктор в Safari/Chrome (не внутри приложения), 2) отключить блокировщик, 3) ещё раз через минуту.";
+  }
+  return msg || "Письмо не отправилось";
+}
+
 async function sendAuthCode() {
   const emailInput = document.querySelector("#email");
   const err = document.querySelector("#err");
@@ -992,19 +1000,27 @@ async function sendAuthCode() {
   const button = document.querySelector("#send-code") || document.querySelector("#resend");
   if (button) button.disabled = true;
   err.textContent = "Отправляем письмо…";
-  const sent = await supabase.auth.signInWithOtp({
-    email,
-    options: {
-      shouldCreateUser: true,
-      emailRedirectTo: window.CAL_CONFIG.authRedirect,
-    },
-  });
-  if (button) button.disabled = false;
-  if (sent.error) {
-    err.textContent = sent.error.message;
-    return;
+  try {
+    const response = await fetch(`${window.CAL_CONFIG.supabaseUrl}/functions/v1/request-calendar-auth`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        apikey: window.CAL_CONFIG.anonKey,
+        Authorization: `Bearer ${window.CAL_CONFIG.anonKey}`,
+      },
+      body: JSON.stringify({ email }),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      err.textContent = data.message || "Письмо не отправилось";
+      return;
+    }
+    renderAuth(true);
+  } catch (error) {
+    err.textContent = authFetchError(error);
+  } finally {
+    if (button) button.disabled = false;
   }
-  renderAuth(true);
 }
 
 async function verifyAuthCode() {
