@@ -921,7 +921,7 @@ function showPayPending(kind) {
     <h2>Оплата</h2>
     <div class="pay-wait__spin" aria-hidden="true"></div>
     <p class="hint">Готовим переход в ЮKassa — <strong>${payTitle(kind)}</strong>. Ещё пара секунд…</p>
-    <p class="hint">Если страница оплаты не открылась, отключи блокировщик всплывающих окон.</p>
+    <p class="hint">Если страница оплаты не открылась или долго грузится — выключите VPN и отключите блокировщик всплывающих окон, затем попробуйте снова.</p>
   </section>`);
 }
 
