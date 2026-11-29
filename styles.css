@@ -88,7 +88,23 @@ img { max-width: 100%; display: block; }
   font-size: 14px;
 }
 
-.editor, .preview, .sheet, .orders { padding: 8px 16px 28px; }
+.editor, .preview, .checkout, .sheet, .orders { padding: 8px 16px 28px; }
+.actions--editor-pay {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+.actions--editor-pay .go {
+  width: 100%;
+}
+.actions--checkout {
+  margin: 0 0 12px;
+  justify-content: flex-start;
+}
+.checkout-lead {
+  margin: 0 0 8px;
+  font-size: 13px;
+}
 .hint { margin: 8px 0 12px; color: #6f675e; font-size: 14px; line-height: 1.4; }
 .pay-wait__spin {
   width: 40px;
