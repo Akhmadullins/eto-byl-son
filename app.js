@@ -1006,7 +1006,6 @@ async function sendAuthCode() {
       headers: {
         "Content-Type": "application/json",
         apikey: window.CAL_CONFIG.anonKey,
-        Authorization: `Bearer ${window.CAL_CONFIG.anonKey}`,
       },
       body: JSON.stringify({ email }),
     });
