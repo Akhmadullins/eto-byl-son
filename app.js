@@ -190,19 +190,13 @@ function startPromoTimer() {
   promoTimerId = setInterval(tick, 1000);
 }
 
-function digitalPromoStripHTML() {
+function digitalPromoDockLineHTML() {
   if (!isPromoActive()) return "";
-  return `<div class="price-promo-strip" id="price-promo">
-    <p class="price-promo-sum"><strong>${PROMO_PRICE} ₽</strong> <span>за файл</span></p>
-    <p class="price-promo-after">с&nbsp;1&nbsp;декабря&nbsp;— <strong>${REGULAR_PRICE} ₽</strong></p>
-    <p class="price-promo-timer">до повышения: <span class="promo-clock" id="promo-clock">${promoClockHTML()}</span></p>
-  </div>`;
+  return `<p class="pay-promo-line" id="price-promo">с&nbsp;1&nbsp;декабря&nbsp;— ${REGULAR_PRICE}&nbsp;₽ · до повышения <span class="promo-clock" id="promo-clock">${promoClockHTML()}</span></p>`;
 }
 
 function payFileCtaLabel() {
-  return isPromoActive()
-    ? "Скачать без водяного знака"
-    : `Скачать без водяного знака · ${digitalPrice()} ₽`;
+  return `Скачать без водяного знака · ${digitalPrice()} ₽`;
 }
 
 function escHtml(text) {
@@ -607,23 +601,23 @@ function renderPreview() {
   trackCalendar("preview_open");
   show(`<section class="preview">
     <p class="preview-meta">${escHtml(previewMetaLine(template))}</p>
-    <p class="zoom-hint">Можно приблизить и сдвинуть лист. Знак исчезнет после оплаты.</p>
+    <p class="zoom-hint">Щипок — приближение. Знак снимется после оплаты.</p>
     <div class="zoom preview-zoom" id="zoom">
       <div class="zoom-stage" id="zoom-stage">
         <div class="zoom-card" id="zoom-card">
           <div class="zoom-sheet" id="zoom-sheet">
-            ${posterHTML(template, { interactive: false, watermark: true })}
+            <p class="preview-loading">Готовим лист в высоком качестве…</p>
           </div>
         </div>
       </div>
     </div>
     <footer class="pay-dock">
-      ${digitalPromoStripHTML()}
+      ${digitalPromoDockLineHTML()}
       <div class="actions pay-actions">
         <button class="go" id="file" type="button">${payFileCtaLabel()}</button>
-        <button class="ghost" id="print" type="button">Заказать печать A2 · ${PRINT_PRICE} ₽ + доставка Ozon</button>
+        <button class="ghost" id="print" type="button">Заказать печать A2 · ${PRINT_PRICE} ₽</button>
       </div>
-      <p class="price-note dock-note">PNG в кабинете после оплаты. Вопросы: <a href="mailto:${CONTACT}">${CONTACT}</a></p>
+      <p class="price-note dock-note">PNG в кабинете · <a href="mailto:${CONTACT}">${CONTACT}</a></p>
     </footer>
   </section>`);
   document.querySelector("#file").addEventListener("click", () => {
@@ -639,6 +633,7 @@ function renderPreview() {
   } catch (err) {
     console.error("preview gestures", err);
   }
+  mountPreviewRaster(template).catch((err) => console.error("preview raster", err));
   if (isPromoActive()) startPromoTimer();
 }
 
@@ -652,7 +647,7 @@ function bindPreviewCard() {
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
   function clampScale(next) {
-    return clamp(next, 0.85, 3.6);
+    return clamp(next, 0.85, 4.5);
   }
 
   let panX = 0;
@@ -710,6 +705,8 @@ function bindPreviewCard() {
 
   paintView(false);
   saveScale();
+
+  viewport.addEventListener("preview-raster-ready", () => paintView(false));
 
   const onWheel = (event) => {
     event.preventDefault();
@@ -1117,15 +1114,17 @@ async function loadDraft(orderId) {
   });
 }
 
-async function buildCalendarBlob(order) {
-  const saved = await loadDraft(order.id);
-  if (saved) Object.assign(draft, saved);
+async function buildCalendarBlob(order, opts = {}) {
+  if (order.id && order.id !== "preview") {
+    const saved = await loadDraft(order.id);
+    if (saved) Object.assign(draft, saved);
+  }
   const template = templateById(order.template_id || draft.templateId);
   if (!template) return null;
   const base = new Image();
   base.src = baseAssetSrc(template.id);
   await base.decode();
-  const width = 3200;
+  const width = opts.width ?? 3200;
   const height = Math.round(width * base.height / base.width);
   const canvas = document.createElement("canvas");
   canvas.width = width;
@@ -1194,7 +1193,39 @@ async function buildCalendarBlob(order) {
     }
     ctx.fillText(value, x, y);
   }
+  if (opts.watermark) {
+    const wm = new Image();
+    wm.src = "assets/watermark.png";
+    await wm.decode();
+    ctx.drawImage(wm, 0, 0, width, height);
+  }
   return new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+}
+
+async function mountPreviewRaster(template) {
+  const sheet = document.querySelector("#zoom-sheet");
+  if (!sheet) return;
+  const blob = await buildCalendarBlob(
+    {
+      id: "preview",
+      template_id: template.id,
+      person_name: draft.name,
+      callup: draft.callup,
+      dembel: draft.dembel,
+    },
+    { watermark: true, width: 2800 },
+  );
+  if (!sheet.isConnected || !blob) return;
+  const prev = sheet.querySelector("img.preview-raster");
+  if (prev?.src) URL.revokeObjectURL(prev.src);
+  const url = URL.createObjectURL(blob);
+  const img = document.createElement("img");
+  img.className = "preview-raster";
+  img.alt = "Лист календаря";
+  img.draggable = false;
+  img.src = url;
+  img.onload = () => document.querySelector("#zoom")?.dispatchEvent(new Event("preview-raster-ready"));
+  sheet.replaceChildren(img);
 }
 
 async function uploadPaidExport(order) {
