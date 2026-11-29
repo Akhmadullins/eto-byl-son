@@ -48,7 +48,7 @@ const draft = {
 };
 
 const CHAT_PROMO_CODE = "67";
-const CHAT_PROMO_DISCOUNT = 100;
+const CHAT_PROMO_PRICE = 100;
 
 function templateById(id) {
   return templates.find((item) => item.id === id);
@@ -188,9 +188,8 @@ function chatPromoApplied() {
 }
 
 function digitalPrice() {
-  let price = isPromoActive() ? PROMO_PRICE : REGULAR_PRICE;
-  if (chatPromoApplied()) price = Math.max(1, price - CHAT_PROMO_DISCOUNT);
-  return price;
+  if (chatPromoApplied()) return CHAT_PROMO_PRICE;
+  return isPromoActive() ? PROMO_PRICE : REGULAR_PRICE;
 }
 
 function reviewsHTML() {
@@ -263,7 +262,7 @@ function payDockHTML() {
         <label class="pay-field">Почта<input type="email" id="pay-email" autocomplete="email" placeholder="для файла и чека"></label>
         <label class="pay-field pay-field--promo">Промокод<input type="text" id="promo-code" maxlength="12" value="${escHtml(draft.promoCode || "")}" placeholder="67 для чата" autocapitalize="off"></label>
       </div>
-      <p class="hint pay-short-hint">Почта и оплата здесь: письмо <strong>Sign in</strong> → ЮKassa. Для чата: код <strong>67</strong> (−100 ₽).</p>
+      <p class="hint pay-short-hint">Почта и оплата здесь: письмо <strong>Sign in</strong> → ЮKassa. Для чата: код <strong>67</strong> — файл <strong>100 ₽</strong> (в обмен на честный отзыв).</p>
       <div class="actions pay-actions">
         <button class="go" id="file" type="button">${payFileCtaLabel()}</button>
         <button class="ghost" id="print" type="button">Заказать печать A2 · ${PRINT_PRICE} ₽</button>
