@@ -1198,18 +1198,44 @@ async function buildCalendarBlob(order) {
 }
 
 async function uploadPaidExport(order) {
-  if (order.kind !== "digital" || order.status !== "paid" || order.export_path) return;
+  if (order.kind !== "digital" || order.status !== "paid") return false;
+  if (order.export_path) return true;
   const blob = await buildCalendarBlob(order);
-  if (!blob) return;
+  if (!blob) return false;
   const path = `${order.user_id}/${order.id}.png`;
   const session = await supabase.auth.getSession();
-  if (!session.data.session) return;
+  if (!session.data.session) return false;
   const { error: upErr } = await supabase.storage.from("calendar-exports").upload(path, blob, {
     contentType: "image/png",
     upsert: true,
   });
-  if (upErr) return;
+  if (upErr) return false;
   await supabase.from("calendar_orders").update({ export_path: path }).eq("id", order.id);
+  order.export_path = path;
+  return true;
+}
+
+async function emailPaidExport(orderId) {
+  const session = await supabase.auth.getSession();
+  if (!session.data.session) return;
+  try {
+    await fetch(`${window.CAL_CONFIG.supabaseUrl}/functions/v1/send-calendar-email`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        apikey: window.CAL_CONFIG.anonKey,
+        Authorization: `Bearer ${session.data.session.access_token}`,
+      },
+      body: JSON.stringify({ orderId }),
+    });
+  } catch {
+    /* письмо не должно ломать скачивание */
+  }
+}
+
+async function deliverPaidDigital(order) {
+  const saved = await uploadPaidExport(order);
+  if (saved) await emailPaidExport(order.id);
 }
 
 async function renderFile(order) {
@@ -1220,7 +1246,7 @@ async function renderFile(order) {
   link.download = "kto-lyubit-tot-zhdet.png";
   link.click();
   if (order.status === "paid" && order.kind === "digital") {
-    uploadPaidExport(order).catch(() => {});
+    deliverPaidDigital(order).catch(() => {});
   }
 }
 
@@ -1290,7 +1316,7 @@ function paidMessage(order) {
   if (order.kind === "print") {
     return `Печать A2 оплачена (${PRINT_PRICE} ₽). Отправим в указанный пункт Ozon; по стоимости доставки напишем на ${order.email}. Вопросы: ${CONTACT}`;
   }
-  return `Файл готов. Нажми «Скачать» — это PNG без знака, под печать A2. Чек ЮKassa уйдёт на ${order.email}.`;
+  return `Файл готов. Нажми «Скачать» — PNG без знака, под печать A2. Тот же файл уйдёт на ${order.email}. Чек — из ЮKassa.`;
 }
 
 async function renderCabinet() {
@@ -1356,7 +1382,7 @@ async function resume(orderId) {
     if (order.data && order.data.status === "paid") {
       trackCalendar("pay_success_return", { kind: order.data.kind, order_id: orderId });
       if (order.data.kind === "digital") {
-        uploadPaidExport(order.data).catch(() => {});
+        deliverPaidDigital(order.data).catch(() => {});
         show(`<section class="sheet"><p class="hint">${paidMessage(order.data)}</p><button class="go" id="dl" type="button">Скачать файл</button><button class="ghost" id="cab" type="button">В кабинет</button>${feedbackHTML()}</section>`);
         document.querySelector("#dl").addEventListener("click", () => renderFile(order.data));
         document.querySelector("#cab").addEventListener("click", renderCabinet);
