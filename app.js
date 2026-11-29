@@ -326,7 +326,7 @@ function show(html) {
   stopPromoTimer();
   app.innerHTML = html;
   const brand = document.querySelector("#home");
-  if (brand) brand.textContent = draft.screen === "catalog" ? "Кто любит, тот ждёт" : "Назад";
+  if (brand) brand.textContent = draft.screen === "catalog" ? "Собери свой ДМБ календарь" : "Назад";
 }
 
 function saveLocal() {
@@ -1756,15 +1756,7 @@ function hasReturningDraft() {
 }
 
 function shouldShowIntro() {
-  try {
-    if (sessionStorage.getItem(INTRO_KEY)) return false;
-  } catch {
-    return false;
-  }
-  if (hasReturningDraft()) return false;
-  if (new URLSearchParams(location.search).get("order")) return false;
-  if (location.hash.includes("access_token")) return false;
-  return true;
+  return false;
 }
 
 function runIntro() {

@@ -42,7 +42,10 @@ img { max-width: 100%; display: block; }
 .brand {
   font-weight: 700;
   letter-spacing: -0.03em;
-  font-size: 15px;
+  font-size: 14px;
+  line-height: 1.2;
+  text-align: left;
+  max-width: min(72vw, 260px);
 }
 .cabinet {
   color: var(--red);
