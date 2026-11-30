@@ -1108,7 +1108,7 @@ function renderAuth(otpStep) {
     : "";
   const goBack = () => {
     if (draft.screen === "checkout") renderCheckout();
-    else renderEditor();
+    else if (draft.templateId) renderEditor();
     else renderCatalog();
   };
 
