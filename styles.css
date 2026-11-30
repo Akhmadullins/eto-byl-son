@@ -629,6 +629,8 @@ img { max-width: 100%; display: block; }
   font-weight: 560;
 }
 .err { color: var(--red); font-size: 14px; min-height: 1.2em; }
+.err.ok { color: #2d6a3e; font-weight: 600; }
+.pay-wait-letter { margin: 0 0 8px; font-size: 13px; line-height: 1.45; }
 .orders article {
   padding: 14px;
   border-radius: 16px;
