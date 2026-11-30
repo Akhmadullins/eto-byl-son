@@ -270,7 +270,7 @@ function payCheckoutHTML() {
       <div class="pay-checkout" id="pay-email-row">
         <label class="pay-field">Почта для чека<input type="email" id="pay-email" autocomplete="email" placeholder="придёт от ЮKassa" value="${escHtml(draft.receiptEmail || "")}"></label>
       </div>
-      <p class="hint pay-short-hint">Без Sign in: почта → ЮKassa → файл на этом устройстве. Для кабинета на другом телефоне — «Привязать почту» после оплаты.</p>
+      <p class="hint pay-short-hint">После оплаты файл скачается на ваше устройство.</p>
       <div class="actions pay-actions">
         <button class="go" id="file" type="button">${payFileCtaLabel()}</button>
       </div>
