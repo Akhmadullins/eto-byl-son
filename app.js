@@ -262,7 +262,7 @@ function payDockHTML() {
         <label class="pay-field">Почта<input type="email" id="pay-email" autocomplete="email" placeholder="для файла и чека"></label>
         <label class="pay-field pay-field--promo">Промокод<input type="text" id="promo-code" maxlength="12" value="${escHtml(draft.promoCode || "")}" placeholder="67 для чата" autocapitalize="off"></label>
       </div>
-      <p class="hint pay-short-hint">Почта и оплата здесь: письмо <strong>Sign in</strong> → ЮKassa. Для чата: код <strong>67</strong> — файл <strong>100 ₽</strong> (в обмен на честный отзыв).</p>
+      <p class="hint pay-short-hint">Сначала письмо <strong>Sign in</strong>, потом снова кнопка оплаты. Для чата: <strong>67</strong> — <strong>100 ₽</strong>.</p>
       <div class="actions pay-actions">
         <button class="go" id="file" type="button">${payFileCtaLabel()}</button>
         <button class="ghost" id="print" type="button">Заказать печать A2 · ${PRINT_PRICE} ₽</button>
@@ -1085,57 +1085,56 @@ function showPayPending(kind) {
 
 let authEmail = "";
 
+function authLetterStepsHTML(forPay) {
+  const step3 = forPay
+    ? "Вернитесь на эту страницу и <strong>ещё раз нажмите оплату</strong> — откроется ЮKassa."
+    : "После входа откроется кабинет с заказами.";
+  return `<ol class="steps auth-letter-steps">
+      <li>На почту <strong>${escHtml(authEmail)}</strong> придёт письмо (загляните в «Спам», если пусто).</li>
+      <li>В письме нажмите большую кнопку <strong>Sign in</strong> — это вход, пароль не нужен.</li>
+      <li>${step3}</li>
+    </ol>`;
+}
+
 function renderAuth(otpStep) {
   const forPay = Boolean(draft.pendingKind);
-  const payNote = forPay
-    ? `<p class="hint">Перед оплатой попросим подтвердить почту — отдельный пароль не нужен. После письма откроется ЮKassa: <strong>${payTitle(draft.pendingKind)}</strong>.</p>`
-    : `<p class="hint">Вход в кабинет с заказами — только по письму на почту, пароль не придумываете.</p>`;
   const backPay = forPay
-    ? `<div class="actions"><button class="ghost" id="back-preview" type="button">Назад к листу</button></div>`
-  : "";
+    ? `<div class="actions"><button class="ghost" id="back-preview" type="button">Назад</button></div>`
+    : "";
+  const goBack = () => {
+    if (draft.screen === "checkout") renderCheckout();
+    else if (draft.screen === "preview") renderPreview();
+    else renderCatalog();
+  };
 
   if (!otpStep) {
     show(`<section class="sheet">
       <h2>${forPay ? "Почта перед оплатой" : "Вход в кабинет"}</h2>
-      ${payNote}
-      <p class="hint">На почту придёт письмо с кнопкой или ссылкой <strong>Sign in</strong> (по-английски «войти» — это и есть регистрация). Нажмите на неё.</p>
+      <p class="hint">Пришлём письмо со ссылкой <strong>Sign in</strong> — это регистрация и вход, отдельный пароль не нужен.</p>
       <label>Почта<input id="email" type="email" autocomplete="email" value="${authEmail}"></label>
       <div class="actions">
-        <button class="go" id="send-code" type="button">${forPay ? "Отправить письмо и к оплате" : "Прислать письмо"}</button>
+        <button class="go" id="send-code" type="button">Отправить письмо</button>
       </div>
       ${backPay}
       <p class="err" id="err"></p>
     </section>`);
     document.querySelector("#send-code").addEventListener("click", sendAuthCode);
     const back = document.querySelector("#back-preview");
-    if (back) back.addEventListener("click", renderPreview);
+    if (back) back.addEventListener("click", goBack);
     return;
   }
-  const afterLink = forPay
-    ? "Дальше сама откроется оплата в ЮKassa."
-    : "Откроется кабинет с заказами.";
   show(`<section class="sheet">
     <h2>Проверьте почту</h2>
-    <p class="hint"><strong>Письмо отправили на ${authEmail}.</strong></p>
-    <ol class="steps auth-letter-steps">
-      <li>Откройте письмо. Если его нет во «Входящих» — загляните в «Спам».</li>
-      <li>Найдите большую кнопку или синюю ссылку <strong>Sign in</strong> — это «войти / зарегистрироваться», пароль не нужен.</li>
-      <li>Нажмите на неё один раз — вас вернёт на сайт. ${afterLink}</li>
-    </ol>
-    <p class="hint auth-otp-fallback">В письме только цифры, без ссылки? Введите их ниже (редко бывает).</p>
-    <label>Цифры из письма (если есть)<input id="otp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="необязательно"></label>
+    ${authLetterStepsHTML(forPay)}
     <div class="actions">
       <button class="go" id="resend" type="button">Прислать письмо ещё раз</button>
-      <button class="ghost" id="verify-code" type="button">Войти по цифрам</button>
     </div>
-    <p class="hint">Нажали Sign in в письме — сайт откроется сам; эту страницу можно не трогать. Не открылось — подождите или запросите письмо снова.</p>
     ${backPay}
     <p class="err" id="err"></p>
   </section>`);
-  document.querySelector("#verify-code").addEventListener("click", verifyAuthCode);
   document.querySelector("#resend").addEventListener("click", sendAuthCode);
   const back = document.querySelector("#back-preview");
-  if (back) back.addEventListener("click", renderPreview);
+  if (back) back.addEventListener("click", goBack);
 }
 
 function authFetchError(error) {
@@ -1173,14 +1172,11 @@ function showPreviewAuthWait() {
     renderAuth(true);
     return;
   }
-  row.innerHTML = `<p class="hint pay-wait-letter"><strong>Письмо на ${escHtml(authEmail)}.</strong> Нажмите <strong>Sign in</strong> в письме — откроется оплата (${digitalPrice()} ₽).</p>
+  row.innerHTML = `<div class="pay-wait-letter">${authLetterStepsHTML(true)}</div>
     <div class="actions pay-actions pay-actions--compact">
-      <button type="button" class="ghost" id="resend-inline">Прислать ещё раз</button>
-    </div>
-    <label class="pay-field">Цифры из письма (если нет кнопки)<input type="text" id="otp-inline" inputmode="numeric" autocomplete="one-time-code" maxlength="8"></label>
-    <button type="button" class="go" id="verify-inline">Войти по цифрам</button>`;
+      <button type="button" class="ghost" id="resend-inline">Прислать письмо ещё раз</button>
+    </div>`;
   document.querySelector("#resend-inline")?.addEventListener("click", () => sendAuthCode());
-  document.querySelector("#verify-inline")?.addEventListener("click", () => verifyAuthCode());
   const err = document.querySelector("#pay-err");
   if (err) err.textContent = "";
 }
@@ -1211,29 +1207,12 @@ async function sendAuthCode() {
   if (button) button.disabled = false;
 }
 
-async function verifyAuthCode() {
-  const err = document.querySelector("#err") || document.querySelector("#pay-err");
-  const token = (document.querySelector("#otp") || document.querySelector("#otp-inline"))?.value.trim().replace(/\s+/g, "");
-  if (!token) {
-    err.textContent = "Сначала откройте письмо и нажмите Sign in (войти). Если в письме есть только цифры — введите их в поле выше.";
-    return;
+function showLoggedInPayHint() {
+  const err = document.querySelector("#pay-err") || document.querySelector("#err");
+  if (err) {
+    err.textContent = "Вы вошли. Нажмите кнопку оплаты ещё раз.";
+    err.classList.add("ok");
   }
-  const auth = await supabase.auth.verifyOtp({
-    email: authEmail,
-    token,
-    type: "email",
-  });
-  if (auth.error || !auth.data.session) {
-    err.textContent = auth.error ? auth.error.message : "Цифры не подошли. Попробуйте нажать Sign in в письме или запросите письмо снова.";
-    return;
-  }
-  trackAuthSuccess("otp", auth.data.session.user.id);
-  if (draft.pendingKind) {
-    showPayPending(draft.pendingKind);
-    await createAndPay(draft.pendingKind, auth.data.session);
-    return;
-  }
-  await renderCabinet();
 }
 
 async function createAndPay(kind, session) {
@@ -1638,10 +1617,26 @@ async function resumeAfterMagicLink() {
   if (!data.session) return false;
   history.replaceState(null, "", location.pathname + location.search);
   trackAuthSuccess("magic_link", data.session.user.id);
-  if (draft.pendingKind) {
-    const kind = draft.pendingKind;
-    showPayPending(kind);
-    await createAndPay(kind, data.session);
+  if (draft.templateId) {
+    if (draft.screen === "preview") {
+      renderPreview();
+      showLoggedInPayHint();
+      return true;
+    }
+    if (draft.screen === "checkout" || draft.pendingKind === "digital") {
+      draft.screen = "checkout";
+      saveLocal();
+      renderCheckout();
+      showLoggedInPayHint();
+      return true;
+    }
+    if (draft.screen === "address" || draft.pendingKind === "print") {
+      if (draft.city && draft.address && draft.phone) renderCheckout();
+      else askAddress();
+      showLoggedInPayHint();
+      return true;
+    }
+    renderEditor();
     return true;
   }
   await renderCabinet();
