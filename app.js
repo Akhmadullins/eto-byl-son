@@ -44,11 +44,8 @@ const draft = {
   phone: "",
   zoom: 165,
   pendingKind: null,
-  promoCode: "",
+  receiptEmail: "",
 };
-
-const CHAT_PROMO_CODE = "67";
-const CHAT_PROMO_PRICE = 100;
 
 function templateById(id) {
   return templates.find((item) => item.id === id);
@@ -183,13 +180,26 @@ function isPromoActive() {
   return Date.now() < PROMO_UNTIL;
 }
 
-function chatPromoApplied() {
-  return String(draft.promoCode ?? "").trim() === CHAT_PROMO_CODE;
+function digitalPrice() {
+  return isPromoActive() ? PROMO_PRICE : REGULAR_PRICE;
 }
 
-function digitalPrice() {
-  if (chatPromoApplied()) return CHAT_PROMO_PRICE;
-  return isPromoActive() ? PROMO_PRICE : REGULAR_PRICE;
+function checkoutReceiptEmail() {
+  const fromField = document.querySelector("#pay-email")?.value;
+  const raw = (fromField ?? draft.receiptEmail ?? "").trim().toLowerCase();
+  return raw;
+}
+
+async function ensureAnonSession() {
+  const existing = await supabase.auth.getSession();
+  if (existing.data.session) return existing.data.session;
+  const anon = await supabase.auth.signInAnonymously();
+  if (anon.error || !anon.data.session) {
+    throw new Error(anon.error?.message || "Не удалось начать оплату. Обновите страницу.");
+  }
+  trackAuthSuccess("anonymous", anon.data.session.user.id);
+  trackCalendar("auth_anonymous", {});
+  return anon.data.session;
 }
 
 function reviewsHTML() {
@@ -259,30 +269,25 @@ function digitalPromoDockLineHTML() {
 function payDockHTML() {
   return `${digitalPromoDockLineHTML()}
       <div class="pay-checkout" id="pay-email-row">
-        <label class="pay-field">Почта<input type="email" id="pay-email" autocomplete="email" placeholder="для файла и чека"></label>
-        <label class="pay-field pay-field--promo">Промокод<input type="text" id="promo-code" maxlength="12" value="${escHtml(draft.promoCode || "")}" placeholder="67 для чата" autocapitalize="off"></label>
+        <label class="pay-field">Почта для чека<input type="email" id="pay-email" autocomplete="email" placeholder="придёт от ЮKassa" value="${escHtml(draft.receiptEmail || "")}"></label>
       </div>
-      <p class="hint pay-short-hint">Сначала письмо <strong>Sign in</strong>, потом снова кнопка оплаты. Для чата: <strong>67</strong> — <strong>100 ₽</strong>.</p>
+      <p class="hint pay-short-hint">Без письма Sign in: ввели почту → оплата → файл. Почту для кабинета на другом устройстве привяжете позже.</p>
       <div class="actions pay-actions">
         <button class="go" id="file" type="button">${payFileCtaLabel()}</button>
         <button class="ghost" id="print" type="button">Заказать печать A2 · ${PRINT_PRICE} ₽</button>
       </div>
       <p class="err" id="pay-err"></p>
-      <p class="price-note dock-note">PNG в кабинете. <a href="promo-67.html" target="_blank" rel="noopener">Карточка промо</a> · <a href="mailto:${CONTACT}">${CONTACT}</a></p>`;
+      <p class="price-note dock-note">PNG на этом устройстве после оплаты. Вопросы: <a href="mailto:${CONTACT}">${CONTACT}</a></p>`;
 }
 
 function bindPayDockHandlers() {
-  const promoInput = document.querySelector("#promo-code");
-  const syncPromo = () => {
-    draft.promoCode = (promoInput?.value || "").trim();
+  const emailInput = document.querySelector("#pay-email");
+  const syncEmail = () => {
+    draft.receiptEmail = (emailInput?.value || "").trim().toLowerCase();
     saveLocal();
-    const fileBtn = document.querySelector("#file");
-    if (fileBtn) fileBtn.textContent = payFileCtaLabel();
-    const payNow = document.querySelector("#pay-now");
-    if (payNow) payNow.textContent = payFileCtaLabel();
   };
-  promoInput?.addEventListener("input", syncPromo);
-  promoInput?.addEventListener("change", syncPromo);
+  emailInput?.addEventListener("input", syncEmail);
+  emailInput?.addEventListener("change", syncEmail);
   document.querySelector("#file")?.addEventListener("click", () => {
     trackCalendar("pay_click", { kind: "digital" });
     startDigitalPayFromPreview();
@@ -343,7 +348,7 @@ function saveLocal() {
       zoom: draft.zoom,
       photos: draft.photos,
       pendingKind: draft.pendingKind,
-      promoCode: draft.promoCode,
+      receiptEmail: draft.receiptEmail,
     }));
   } catch (e) {}
 }
@@ -1003,6 +1008,7 @@ function askAddress() {
     <label>Город<input id="city" autocomplete="address-level2" placeholder="Например, Казань" value="${escHtml(draft.city)}"></label>
     <label>Пункт Ozon<textarea id="address" rows="3" placeholder="Адрес ПВЗ или как на карте Ozon: улица, дом, номер пункта">${escHtml(draft.address)}</textarea></label>
     <label>Телефон для курьера и связи<input id="phone" value="${escHtml(draft.phone)}" inputmode="tel" autocomplete="tel"></label>
+    <label>Почта для чека<input id="pay-email" type="email" autocomplete="email" value="${escHtml(draft.receiptEmail || "")}"></label>
     <div class="actions">
       <button class="go" id="ship" type="button">Дальше к оплате · ${PRINT_PRICE} ₽</button>
       <button class="ghost" id="back" type="button">Назад</button>
@@ -1019,8 +1025,14 @@ function askAddress() {
     draft.address = document.querySelector("#address").value.trim();
     draft.phone = document.querySelector("#phone").value.trim();
     saveLocal();
+    draft.receiptEmail = (document.querySelector("#pay-email")?.value || "").trim().toLowerCase();
+    saveLocal();
     if (!draft.city || !draft.address || !draft.phone) {
       document.querySelector("#err").textContent = "Нужны город, пункт Ozon и телефон.";
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(draft.receiptEmail)) {
+      document.querySelector("#err").textContent = "Нужна почта для чека.";
       return;
     }
     startPay("print");
@@ -1029,44 +1041,44 @@ function askAddress() {
 
 async function startPay(kind) {
   draft.pendingKind = kind;
-  draft.screen = kind === "digital" ? "preview" : "auth";
   saveLocal();
-  const session = await supabase.auth.getSession();
-  if (!session.data.session) {
-    if (kind === "digital") {
-      await startDigitalPayFromPreview();
-      return;
-    }
-    renderAuth(false);
+  if (kind === "digital") {
+    await startDigitalPayFromPreview();
     return;
   }
-  showPayPending(kind);
-  await createAndPay(kind, session.data.session);
+  await runAnonCheckout(kind);
 }
 
 async function startDigitalPayFromPreview() {
-  draft.pendingKind = "digital";
-  saveLocal();
-  const session = await supabase.auth.getSession();
-  if (session.data.session) {
-    showPayPending("digital");
-    await createAndPay("digital", session.data.session);
-    return;
-  }
-  const err = document.querySelector("#pay-err");
-  const email = (document.querySelector("#pay-email")?.value || "").trim().toLowerCase();
+  await runAnonCheckout("digital");
+}
+
+async function runAnonCheckout(kind) {
+  const err = document.querySelector("#pay-err") || document.querySelector("#err");
+  const email = checkoutReceiptEmail();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    if (err) err.textContent = "Укажите почту на этом экране — без отдельного шага.";
+    if (err) err.textContent = "Укажите почту для чека — без письма Sign in.";
     document.querySelector("#pay-email")?.focus();
     return;
   }
-  draft.promoCode = (document.querySelector("#promo-code")?.value || "").trim();
+  draft.receiptEmail = email;
   saveLocal();
-  authEmail = email;
-  if (err) err.textContent = "Отправляем письмо…";
-  const ok = await deliverAuthEmail(email);
-  if (!ok) return;
-  showPreviewAuthWait();
+  if (err) err.textContent = "";
+  try {
+    showPayPending(kind);
+    const session = await ensureAnonSession();
+    await createAndPay(kind, session, email);
+  } catch (error) {
+    const msg = String(error?.message ?? error ?? "Оплата не стартовала");
+    if (draft.screen === "checkout") {
+      renderCheckout();
+      const payErr = document.querySelector("#pay-err");
+      if (payErr) payErr.textContent = msg;
+    } else {
+      show(`<section class="sheet"><p class="err">${escHtml(msg)}</p><button class="ghost" id="back-pay" type="button">Назад</button></section>`);
+      document.querySelector("#back-pay")?.addEventListener("click", () => renderCheckout());
+    }
+  }
 }
 
 function payTitle(kind) {
@@ -1166,21 +1178,6 @@ async function deliverAuthEmail(email) {
   }
 }
 
-function showPreviewAuthWait() {
-  const row = document.querySelector("#pay-email-row");
-  if (!row) {
-    renderAuth(true);
-    return;
-  }
-  row.innerHTML = `<div class="pay-wait-letter">${authLetterStepsHTML(true)}</div>
-    <div class="actions pay-actions pay-actions--compact">
-      <button type="button" class="ghost" id="resend-inline">Прислать письмо ещё раз</button>
-    </div>`;
-  document.querySelector("#resend-inline")?.addEventListener("click", () => sendAuthCode());
-  const err = document.querySelector("#pay-err");
-  if (err) err.textContent = "";
-}
-
 async function sendAuthCode() {
   const emailInput = document.querySelector("#email");
   const err = document.querySelector("#err") || document.querySelector("#pay-err");
@@ -1199,27 +1196,17 @@ async function sendAuthCode() {
     if (button) button.disabled = false;
     return;
   }
-  if (document.querySelector("#pay-email-row") && draft.pendingKind === "digital") {
-    showPreviewAuthWait();
-  } else {
-    renderAuth(true);
-  }
+  renderAuth(true);
   if (button) button.disabled = false;
 }
 
-function showLoggedInPayHint() {
-  const err = document.querySelector("#pay-err") || document.querySelector("#err");
-  if (err) {
-    err.textContent = "Вы вошли. Нажмите кнопку оплаты ещё раз.";
-    err.classList.add("ok");
-  }
-}
-
-async function createAndPay(kind, session) {
+async function createAndPay(kind, session, receiptEmail) {
   const template = templateById(draft.templateId);
+  const email = receiptEmail || session.user.email;
   const inserted = await supabase.from("calendar_orders").insert({
     user_id: session.user.id,
-    email: session.user.email,
+    email,
+    visitor_id: visitorId(),
     template_id: template.id,
     kind,
     amount: kind === "print" ? PRINT_PRICE : digitalPrice(),
@@ -1230,7 +1217,6 @@ async function createAndPay(kind, session) {
     city: draft.city,
     address: draft.address,
     phone: draft.phone,
-    promo_code: chatPromoApplied() ? CHAT_PROMO_CODE : null,
   }).select("id").single();
   if (inserted.error) {
     show(`<section class="sheet"><p class="err">${inserted.error.message}</p></section>`);
@@ -1539,6 +1525,10 @@ async function renderCabinet() {
     renderAuth(false);
     return;
   }
+  const isAnon = session.data.session.user.is_anonymous === true;
+  const linkEmailHTML = isAnon
+    ? `<p class="hint">Сохранить заказы на другом устройстве: <button type="button" class="ghost" id="link-email">Привязать почту</button></p>`
+    : "";
   const orders = await supabase.from("calendar_orders").select("*").order("created_at", { ascending: false });
   let statsHTML = "";
   let adminExports = "";
@@ -1565,6 +1555,7 @@ async function renderCabinet() {
     </article>`;
   }).join("") || `<p class="hint">Заказов пока нет.</p>`;
   show(`<section class="orders"><h2>Кабинет</h2>
+    ${linkEmailHTML}
     ${statsHTML}
     ${adminExports}
     <p class="contact">Почта для связи: <a href="mailto:${CONTACT}">${CONTACT}</a></p>
@@ -1573,6 +1564,7 @@ async function renderCabinet() {
     <div class="actions"><button class="go" id="more" type="button">Сделать ещё один</button></div>
   </section>`);
   bindFeedback();
+  document.querySelector("#link-email")?.addEventListener("click", () => renderAuth(false));
   document.querySelector("#more").addEventListener("click", () => {
     draft.templateId = null;
     draft.photos = {};
@@ -1617,28 +1609,8 @@ async function resumeAfterMagicLink() {
   if (!data.session) return false;
   history.replaceState(null, "", location.pathname + location.search);
   trackAuthSuccess("magic_link", data.session.user.id);
-  if (draft.templateId) {
-    if (draft.screen === "preview") {
-      renderPreview();
-      showLoggedInPayHint();
-      return true;
-    }
-    if (draft.screen === "checkout" || draft.pendingKind === "digital") {
-      draft.screen = "checkout";
-      saveLocal();
-      renderCheckout();
-      showLoggedInPayHint();
-      return true;
-    }
-    if (draft.screen === "address" || draft.pendingKind === "print") {
-      if (draft.city && draft.address && draft.phone) renderCheckout();
-      else askAddress();
-      showLoggedInPayHint();
-      return true;
-    }
-    renderEditor();
-    return true;
-  }
+  draft.pendingKind = null;
+  saveLocal();
   await renderCabinet();
   return true;
 }
