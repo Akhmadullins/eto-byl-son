@@ -1386,7 +1386,7 @@ async function mountPreviewRaster(template) {
       callup: draft.callup,
       dembel: draft.dembel,
     },
-    { watermark: true, width: 2800 },
+    { watermark: true, width: isInAppCalendar() ? 1600 : 2800 },
   );
   if (!sheet.isConnected || !blob) {
     trackCalendar("preview_raster_error", { ms: Math.round(performance.now() - t0) });
@@ -1673,14 +1673,18 @@ function persistInAppFlag() {
   }
 }
 
-function isEmbeddedWebContext() {
+function isInAppCalendar() {
   try {
     if (sessionStorage.getItem(INAPP_FLAG_KEY) === "1") return true;
   } catch {
     /* ignore */
   }
-  if (isKnownInAppBrowser()) return true;
-  /* WKWebView в своём приложении часто с UA как у Safari — на телефоне показываем плашку всегда */
+  return isKnownInAppBrowser() || Boolean(window.ReactNativeWebView);
+}
+
+function isEmbeddedWebContext() {
+  if (isInAppCalendar()) return true;
+  /* На обычном мобильном Safari тоже предлагаем браузер, если пришли с ?inapp=1 ранее не ставили */
   return isMobileDevice();
 }
 
@@ -1824,4 +1828,12 @@ document.querySelector("#cabinet").addEventListener("click", renderCabinet);
 window.addEventListener("popstate", () => {
   if (draft.templateId && draft.screen === "preview") renderEditor();
 });
-boot();
+boot().catch((err) => {
+  console.error("boot", err);
+  const root = document.querySelector("#app");
+  if (!root) return;
+  const msg = String(err?.message || err || "неизвестная ошибка");
+  root.innerHTML = `<section class="sheet"><h2>Не загрузилось</h2>`
+    + `<p class="hint">Во встроенном окне приложения так бывает. Зажмите ссылку → «Открыть в Safari» или скопируйте адрес в браузер.</p>`
+    + `<p class="err">${escHtml(msg)}</p></section>`;
+});

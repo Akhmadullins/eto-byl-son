@@ -109,6 +109,7 @@ img { max-width: 100%; display: block; }
   font-size: 13px;
 }
 .hint { margin: 8px 0 12px; color: #6f675e; font-size: 14px; line-height: 1.4; }
+.boot-load { padding: 24px 16px; text-align: center; }
 .pay-wait__spin {
   width: 40px;
   height: 40px;
