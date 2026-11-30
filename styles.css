@@ -104,9 +104,14 @@ img { max-width: 100%; display: block; }
   margin: 0 0 12px;
   justify-content: flex-start;
 }
-.checkout-lead {
-  margin: 0 0 8px;
-  font-size: 13px;
+.checkout-title {
+  margin: 0 0 6px;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.checkout--pay .pay-actions {
+  margin-top: 12px;
 }
 .hint { margin: 8px 0 12px; color: #6f675e; font-size: 14px; line-height: 1.4; }
 .boot-load { padding: 24px 16px; text-align: center; }

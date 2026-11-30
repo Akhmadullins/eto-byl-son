@@ -252,7 +252,6 @@ function startPromoTimer() {
     if (!isPromoActive()) {
       stopPromoTimer();
       if (draft.screen === "checkout") renderCheckout();
-      else if (draft.screen === "preview") renderPreview();
       return;
     }
     clockEl.innerHTML = promoClockHTML();
@@ -266,21 +265,20 @@ function digitalPromoDockLineHTML() {
   return `<p class="pay-promo-line" id="price-promo">с&nbsp;1&nbsp;декабря&nbsp;— ${REGULAR_PRICE}&nbsp;₽ · до повышения <span class="promo-clock" id="promo-clock">${promoClockHTML()}</span></p>`;
 }
 
-function payDockHTML() {
+function payCheckoutHTML() {
   return `${digitalPromoDockLineHTML()}
       <div class="pay-checkout" id="pay-email-row">
         <label class="pay-field">Почта для чека<input type="email" id="pay-email" autocomplete="email" placeholder="придёт от ЮKassa" value="${escHtml(draft.receiptEmail || "")}"></label>
       </div>
-      <p class="hint pay-short-hint">Без письма Sign in: ввели почту → оплата → файл. Почту для кабинета на другом устройстве привяжете позже.</p>
+      <p class="hint pay-short-hint">Без Sign in: почта → ЮKassa → файл на этом устройстве. Для кабинета на другом телефоне — «Привязать почту» после оплаты.</p>
       <div class="actions pay-actions">
         <button class="go" id="file" type="button">${payFileCtaLabel()}</button>
-        <button class="ghost" id="print" type="button">Заказать печать A2 · ${PRINT_PRICE} ₽</button>
       </div>
       <p class="err" id="pay-err"></p>
-      <p class="price-note dock-note">PNG на этом устройстве после оплаты. Вопросы: <a href="mailto:${CONTACT}">${CONTACT}</a></p>`;
+      <p class="price-note dock-note">Вопросы: <a href="mailto:${CONTACT}">${CONTACT}</a></p>`;
 }
 
-function bindPayDockHandlers() {
+function bindCheckoutEmailPayHandlers() {
   const emailInput = document.querySelector("#pay-email");
   const syncEmail = () => {
     draft.receiptEmail = (emailInput?.value || "").trim().toLowerCase();
@@ -291,10 +289,6 @@ function bindPayDockHandlers() {
   document.querySelector("#file")?.addEventListener("click", () => {
     trackCalendar("pay_click", { kind: "digital" });
     startDigitalPayFromPreview();
-  });
-  document.querySelector("#print")?.addEventListener("click", () => {
-    trackCalendar("pay_click", { kind: "print" });
-    askAddress();
   });
 }
 
@@ -689,7 +683,7 @@ function renderEditor() {
   <div class="field-form">${fieldsFormHTML(template)}</div>
     <div class="actions actions--editor-pay">
       <button class="go" id="pay-now" type="button" ${editorReady(template) ? "" : "disabled"}>${payFileCtaLabel()}</button>
-      <button class="ghost" id="look" type="button" ${editorReady(template) ? "" : "disabled"}>Посмотреть крупно</button>
+      <button class="ghost" id="order-print" type="button" ${editorReady(template) ? "" : "disabled"}>Заказать печать A2 · ${PRINT_PRICE} ₽</button>
     </div>
     <p class="err" id="err"></p>
   </section>`);
@@ -704,13 +698,15 @@ function renderEditor() {
     renderCheckout();
   };
   document.querySelector("#pay-now").addEventListener("click", goCheckout);
-  document.querySelector("#look").addEventListener("click", () => {
+  document.querySelector("#order-print").addEventListener("click", () => {
+    const err = document.querySelector("#err");
     if (!editorReady(template)) {
-      document.querySelector("#err").textContent = "Сначала отметь всё в списке выше.";
+      err.textContent = "Сначала отметь всё в списке выше.";
       return;
     }
-    history.pushState({ dmbPreview: true }, "");
-    renderPreview();
+    draft.returnAfterAddress = "editor";
+    trackCalendar("pay_click", { kind: "print" });
+    askAddress();
   });
 }
 
@@ -719,28 +715,20 @@ function renderCheckout() {
   saveLocal();
   const template = templateById(draft.templateId);
   trackCalendar("checkout_open");
-  show(`<section class="checkout">
+  show(`<section class="checkout checkout--pay">
+    <h2 class="checkout-title">Почта и оплата</h2>
     <p class="preview-meta">${escHtml(previewMetaLine(template))}</p>
-    <p class="hint checkout-lead">Лист такой же, как в редакторе выше. Нужно приблизить перед оплатой?</p>
-    <div class="actions actions--checkout">
-      <button type="button" class="ghost" id="to-preview">Посмотреть лист в HD</button>
-    </div>
-    ${reviewsHTML()}
-    <footer class="pay-dock">
-      ${payDockHTML()}
-    </footer>
+    ${payCheckoutHTML()}
   </section>`);
-  document.querySelector("#to-preview").addEventListener("click", () => {
-    history.pushState({ dmbPreview: true }, "");
-    renderPreview();
-  });
-  bindPayDockHandlers();
+  bindCheckoutEmailPayHandlers();
   if (isPromoActive()) startPromoTimer();
 }
 
 function renderPreview() {
-  draft.screen = "preview";
+  draft.screen = "editor";
   saveLocal();
+  renderEditor();
+  return;
   const template = templateById(draft.templateId);
   trackCalendar("preview_open");
   show(`<section class="preview">
@@ -999,7 +987,9 @@ function bindPreviewCard() {
 }
 
 function askAddress() {
-  draft.returnAfterAddress = draft.screen === "preview" ? "preview" : "checkout";
+  if (!draft.returnAfterAddress) {
+    draft.returnAfterAddress = draft.screen === "editor" ? "editor" : "checkout";
+  }
   draft.screen = "address";
   saveLocal();
   show(`<section class="sheet">
@@ -1017,8 +1007,11 @@ function askAddress() {
     <p class="price-note">${PRINT_PRICE} ₽ — печать A2. Доставку Ozon оплачиваешь отдельно: сумму и ссылку пришлём на почту из заказа.</p>
   </section>`);
   document.querySelector("#back").addEventListener("click", () => {
-    if (draft.returnAfterAddress === "preview") renderPreview();
-    else renderCheckout();
+    const back = draft.returnAfterAddress;
+    draft.returnAfterAddress = "";
+    saveLocal();
+    if (back === "checkout") renderCheckout();
+    else renderEditor();
   });
   document.querySelector("#ship").addEventListener("click", () => {
     draft.city = document.querySelector("#city").value.trim();
@@ -1115,7 +1108,7 @@ function renderAuth(otpStep) {
     : "";
   const goBack = () => {
     if (draft.screen === "checkout") renderCheckout();
-    else if (draft.screen === "preview") renderPreview();
+    else renderEditor();
     else renderCatalog();
   };
 
@@ -1705,6 +1698,10 @@ function normalizeBootScreen() {
     saveLocal();
     return;
   }
+  if (draft.screen === "preview") {
+    draft.screen = draft.templateId ? "editor" : "catalog";
+    saveLocal();
+  }
   if (draft.screen === "auth" && !draft.pendingKind) {
     draft.screen = draft.templateId ? "editor" : "catalog";
     saveLocal();
@@ -1772,8 +1769,7 @@ async function boot() {
   }
   const showIntro = shouldShowIntro();
   if (showIntro) await runIntro();
-  if (draft.templateId && draft.screen === "preview") renderPreview();
-  else if (draft.templateId && draft.screen === "checkout") renderCheckout();
+  if (draft.templateId && draft.screen === "checkout") renderCheckout();
   else if (draft.templateId && draft.screen === "address") askAddress();
   else if (draft.templateId && draft.screen === "auth") renderAuth(false);
   else if (draft.templateId) renderEditor();
@@ -1782,12 +1778,14 @@ async function boot() {
 }
 
 document.querySelector("#home").addEventListener("click", () => {
-  if (draft.screen === "preview" || draft.screen === "checkout") {
+  if (draft.screen === "checkout" || draft.screen === "address") {
+    draft.returnAfterAddress = "";
+    saveLocal();
     renderEditor();
     return;
   }
-  if (draft.screen === "address") {
-    renderPreview();
+  if (draft.screen === "preview") {
+    renderEditor();
     return;
   }
   if (draft.screen === "auth") {
