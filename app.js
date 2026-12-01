@@ -170,7 +170,7 @@ function baseAssetSrc(id) {
   return `assets/${id}-base.png${q}`;
 }
 
-const PROMO_UNTIL = Date.parse("2026-12-01T00:00:00+03:00");
+const PROMO_UNTIL = Date.parse("2026-12-31T23:59:59+03:00");
 const PROMO_PRICE = 349;
 const REGULAR_PRICE = 549;
 const PRINT_PRICE = 1399;
@@ -262,7 +262,7 @@ function startPromoTimer() {
 
 function digitalPromoDockLineHTML() {
   if (!isPromoActive()) return "";
-  return `<p class="pay-promo-line" id="price-promo">с&nbsp;1&nbsp;декабря&nbsp;— ${REGULAR_PRICE}&nbsp;₽ · до повышения <span class="promo-clock" id="promo-clock">${promoClockHTML()}</span></p>`;
+  return `<p class="pay-promo-line" id="price-promo">Файл ${PROMO_PRICE}&nbsp;₽ · с&nbsp;1&nbsp;января ${REGULAR_PRICE}&nbsp;₽ · до повышения <span class="promo-clock" id="promo-clock">${promoClockHTML()}</span></p>`;
 }
 
 function payCheckoutHTML() {
