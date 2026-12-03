@@ -1216,6 +1216,11 @@ async function createAndPay(kind, session, receiptEmail) {
     return;
   }
   await saveDraft(inserted.data.id);
+  const draftSaved = await uploadDraftToServer(inserted.data.id);
+  if (!draftSaved) {
+    show(`<section class="sheet"><p class="err">Не сохранился макет на сервере. Проверьте интернет и нажмите оплату ещё раз.</p></section>`);
+    return;
+  }
   const response = await fetch(window.CAL_CONFIG.supabaseUrl + "/functions/v1/create-calendar-payment", {
     method: "POST",
     headers: {
@@ -1265,10 +1270,71 @@ async function loadDraft(orderId) {
   });
 }
 
+function draftSnapshotForOrder() {
+  return {
+    templateId: draft.templateId,
+    name: draft.name,
+    callup: draft.callup,
+    dembel: draft.dembel,
+    photos: draft.photos,
+    zoom: draft.zoom,
+  };
+}
+
+async function uploadDraftToServer(orderId) {
+  const session = await supabase.auth.getSession();
+  if (!session.data.session) return false;
+  const userId = session.data.session.user.id;
+  const path = `${userId}/${orderId}.json`;
+  const body = JSON.stringify(draftSnapshotForOrder());
+  const blob = new Blob([body], { type: "application/json" });
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const { error } = await supabase.storage.from("calendar-drafts").upload(path, blob, {
+      contentType: "application/json",
+      upsert: true,
+    });
+    if (!error) return true;
+    await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
+  }
+  return false;
+}
+
+async function loadDraftFromServer(orderId, userId) {
+  let uid = userId;
+  if (!uid) {
+    const session = await supabase.auth.getSession();
+    uid = session.data.session?.user?.id;
+  }
+  if (!uid) return null;
+  const path = `${uid}/${orderId}.json`;
+  const { data, error } = await supabase.storage.from("calendar-drafts").download(path);
+  if (error || !data) return null;
+  try {
+    return JSON.parse(await data.text());
+  } catch {
+    return null;
+  }
+}
+
+async function hydrateDraftForOrder(order) {
+  if (!order?.id) return false;
+  const fromIdb = await loadDraft(order.id);
+  if (fromIdb) {
+    Object.assign(draft, fromIdb);
+    return true;
+  }
+  const fromServer = await loadDraftFromServer(order.id, order.user_id);
+  if (fromServer) {
+    Object.assign(draft, fromServer);
+    await saveDraft(order.id);
+    return true;
+  }
+  return Boolean(draft.templateId && draft.name);
+}
+
 async function buildCalendarBlob(order, opts = {}) {
   if (order.id && order.id !== "preview") {
-    const saved = await loadDraft(order.id);
-    if (saved) Object.assign(draft, saved);
+    await hydrateDraftForOrder(order);
   }
   const template = templateById(order.template_id || draft.templateId);
   if (!template) return null;
@@ -1424,8 +1490,31 @@ async function emailPaidExport(orderId) {
 }
 
 async function deliverPaidDigital(order) {
-  const saved = await uploadPaidExport(order);
-  if (saved) await emailPaidExport(order.id);
+  await fulfillPaidDigitalOrder(order);
+}
+
+async function fulfillPaidDigitalOrder(order) {
+  if (!order || order.kind !== "digital" || order.status !== "paid") return false;
+  if (order.export_path) return true;
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const fresh = await supabase.from("calendar_orders").select("*").eq("id", order.id).maybeSingle();
+    if (fresh.data?.export_path) {
+      order.export_path = fresh.data.export_path;
+      return true;
+    }
+    const hydrated = await hydrateDraftForOrder(order);
+    if (!hydrated) {
+      await new Promise((r) => setTimeout(r, 500));
+      continue;
+    }
+    const saved = await uploadPaidExport(order);
+    if (saved) {
+      await emailPaidExport(order.id);
+      return true;
+    }
+    await new Promise((r) => setTimeout(r, 700));
+  }
+  return false;
 }
 
 async function renderFile(order) {
@@ -1506,7 +1595,10 @@ function paidMessage(order) {
   if (order.kind === "print") {
     return `Печать A2 оплачена (${PRINT_PRICE} ₽). Отправим в указанный пункт Ozon; по стоимости доставки напишем на ${order.email}. Вопросы: ${CONTACT}`;
   }
-  return `Файл готов. Нажми «Скачать» — PNG без знака, под печать A2. Тот же файл уйдёт на ${order.email}. Чек — из ЮKassa.`;
+  if (order.export_path) {
+    return `Файл готов. Нажми «Скачать» — PNG без знака. Копия уйдёт на ${order.email}, если почта настроена. Чек — из ЮKassa.`;
+  }
+  return `Оплата прошла. Сейчас сохраняем файл на сервер… Если кнопка не сработала — откройте эту страницу снова или напишите ${CONTACT}.`;
 }
 
 async function renderCabinet() {
@@ -1569,6 +1661,11 @@ async function renderCabinet() {
       await renderFile(order);
     });
   });
+  for (const order of orders.data || []) {
+    if (order.kind === "digital" && order.status === "paid" && !order.export_path) {
+      fulfillPaidDigitalOrder(order).catch(() => {});
+    }
+  }
 }
 
 async function resume(orderId) {
@@ -1578,9 +1675,12 @@ async function resume(orderId) {
     if (order.data && order.data.status === "paid") {
       trackCalendar("pay_success_return", { kind: order.data.kind, order_id: orderId });
       if (order.data.kind === "digital") {
-        deliverPaidDigital(order.data).catch(() => {});
-        show(`<section class="sheet"><p class="hint">${paidMessage(order.data)}</p><button class="go" id="dl" type="button">Скачать файл</button><button class="ghost" id="cab" type="button">В кабинет</button>${feedbackHTML()}</section>`);
-        document.querySelector("#dl").addEventListener("click", () => renderFile(order.data));
+        show(`<section class="sheet" aria-busy="true"><p class="hint">Сохраняем файл после оплаты…</p></section>`);
+        await fulfillPaidDigitalOrder(order.data);
+        const again = await supabase.from("calendar_orders").select("*").eq("id", orderId).maybeSingle();
+        const paidOrder = again.data || order.data;
+        show(`<section class="sheet"><p class="hint">${paidMessage(paidOrder)}</p><button class="go" id="dl" type="button">Скачать файл</button><button class="ghost" id="cab" type="button">В кабинет</button>${feedbackHTML()}</section>`);
+        document.querySelector("#dl").addEventListener("click", () => renderFile(paidOrder));
         document.querySelector("#cab").addEventListener("click", renderCabinet);
         bindFeedback();
         return;
