@@ -1216,11 +1216,10 @@ async function createAndPay(kind, session, receiptEmail) {
     return;
   }
   await saveDraft(inserted.data.id);
-  const draftSaved = await uploadDraftToServer(inserted.data.id);
-  if (!draftSaved) {
-    show(`<section class="sheet"><p class="err">Не сохранился макет на сервере. Проверьте интернет и нажмите оплату ещё раз.</p></section>`);
-    return;
-  }
+  await Promise.race([
+    uploadDraftToServer(inserted.data.id, session.access_token),
+    new Promise((resolve) => setTimeout(() => resolve(false), 2500)),
+  ]);
   const response = await fetch(window.CAL_CONFIG.supabaseUrl + "/functions/v1/create-calendar-payment", {
     method: "POST",
     headers: {
@@ -1281,21 +1280,53 @@ function draftSnapshotForOrder() {
   };
 }
 
-async function uploadDraftToServer(orderId) {
-  const session = await supabase.auth.getSession();
-  if (!session.data.session) return false;
-  const userId = session.data.session.user.id;
-  const path = `${userId}/${orderId}.json`;
-  const body = JSON.stringify(draftSnapshotForOrder());
-  const blob = new Blob([body], { type: "application/json" });
+async function uploadDraftToServer(orderId, accessToken) {
+  let token = accessToken;
+  if (!token) {
+    const session = await supabase.auth.getSession();
+    token = session.data.session?.access_token;
+  }
+  if (!token) return false;
+  const snapshot = draftSnapshotForOrder();
+  let lastErr = "";
   for (let attempt = 0; attempt < 3; attempt++) {
-    const { error } = await supabase.storage.from("calendar-drafts").upload(path, blob, {
-      contentType: "application/json",
-      upsert: true,
-    });
-    if (!error) return true;
+    try {
+      const viaFn = await fetch(`${window.CAL_CONFIG.supabaseUrl}/functions/v1/save-calendar-draft`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          apikey: window.CAL_CONFIG.anonKey,
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ orderId, draft: snapshot }),
+      });
+      if (viaFn.ok) {
+        trackCalendar("draft_upload_ok", { order_id: orderId, via: "edge" });
+        return true;
+      }
+      const errBody = await viaFn.json().catch(() => ({}));
+      lastErr = errBody.message || `edge ${viaFn.status}`;
+    } catch (e) {
+      lastErr = e?.message || "edge network";
+    }
+    const session = await supabase.auth.getSession();
+    const userId = session.data.session?.user?.id;
+    if (userId) {
+      const path = `${userId}/${orderId}.json`;
+      const blob = new Blob([JSON.stringify(snapshot)], { type: "application/json" });
+      const { error } = await supabase.storage.from("calendar-drafts").upload(path, blob, {
+        contentType: "application/json",
+        upsert: true,
+      });
+      if (!error) {
+        trackCalendar("draft_upload_ok", { order_id: orderId, via: "client" });
+        return true;
+      }
+      lastErr = error.message;
+    }
     await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
   }
+  trackCalendar("draft_upload_fail", { order_id: orderId, reason: lastErr });
   return false;
 }
 
