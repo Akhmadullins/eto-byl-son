@@ -1347,20 +1347,55 @@ async function loadDraftFromServer(orderId, userId) {
   }
 }
 
+function draftCanRenderForOrder(order) {
+  const template = templateById(order?.template_id || draft.templateId);
+  if (!template) return false;
+  const nameOk = Boolean((draft.name || order?.person_name || "").trim());
+  if (!nameOk) return false;
+  if (template.photos?.length) {
+    return template.photos.some((slot) => {
+      const photo = draft.photos[slot.id];
+      return photo?.src && !photo.loading;
+    });
+  }
+  return true;
+}
+
 async function hydrateDraftForOrder(order) {
   if (!order?.id) return false;
   const fromIdb = await loadDraft(order.id);
   if (fromIdb) {
     Object.assign(draft, fromIdb);
-    return true;
+    if (draftCanRenderForOrder(order)) return true;
   }
   const fromServer = await loadDraftFromServer(order.id, order.user_id);
   if (fromServer) {
     Object.assign(draft, fromServer);
     await saveDraft(order.id);
-    return true;
+    if (draftCanRenderForOrder(order)) return true;
   }
-  return Boolean(draft.templateId && draft.name);
+  if (order.template_id) draft.templateId = order.template_id;
+  if (order.person_name) draft.name = order.person_name;
+  if (order.callup) draft.callup = order.callup;
+  if (order.dembel) draft.dembel = order.dembel;
+  return draftCanRenderForOrder(order);
+}
+
+function blobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const data = reader.result;
+      if (typeof data !== "string") {
+        reject(new Error("read"));
+        return;
+      }
+      const i = data.indexOf(",");
+      resolve(i >= 0 ? data.slice(i + 1) : data);
+    };
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
 }
 
 async function buildCalendarBlob(order, opts = {}) {
@@ -1484,10 +1519,10 @@ async function mountPreviewRaster(template) {
   sheet.replaceChildren(img);
 }
 
-async function uploadPaidExport(order) {
+async function uploadPaidExport(order, existingBlob) {
   if (order.kind !== "digital" || order.status !== "paid") return false;
   if (order.export_path) return true;
-  const blob = await buildCalendarBlob(order);
+  const blob = existingBlob ?? await buildCalendarBlob(order);
   if (!blob) return false;
   const path = `${order.user_id}/${order.id}.png`;
   const session = await supabase.auth.getSession();
@@ -1496,27 +1531,41 @@ async function uploadPaidExport(order) {
     contentType: "image/png",
     upsert: true,
   });
-  if (upErr) return false;
-  await supabase.from("calendar_orders").update({ export_path: path }).eq("id", order.id);
+  if (upErr) {
+    trackCalendar("export_upload_fail", { order_id: order.id, reason: upErr.message });
+    return false;
+  }
+  const updated = await supabase.from("calendar_orders").update({ export_path: path }).eq("id", order.id);
+  if (updated.error) return false;
   order.export_path = path;
   return true;
 }
 
-async function emailPaidExport(orderId) {
+async function emailPaidExport(orderId, blob) {
   const session = await supabase.auth.getSession();
-  if (!session.data.session) return;
+  if (!session.data.session) return false;
   try {
-    await fetch(`${window.CAL_CONFIG.supabaseUrl}/functions/v1/send-calendar-email`, {
+    const body = { orderId };
+    if (blob) body.pngBase64 = await blobToBase64(blob);
+    const response = await fetch(`${window.CAL_CONFIG.supabaseUrl}/functions/v1/send-calendar-email`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         apikey: window.CAL_CONFIG.anonKey,
         Authorization: `Bearer ${session.data.session.access_token}`,
       },
-      body: JSON.stringify({ orderId }),
+      body: JSON.stringify(body),
     });
-  } catch {
-    /* письмо не должно ломать скачивание */
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({}));
+      trackCalendar("export_email_fail", { order_id: orderId, reason: err.message || response.status });
+      return false;
+    }
+    trackCalendar("export_email_ok", { order_id: orderId, via: blob ? "browser" : "storage" });
+    return true;
+  } catch (e) {
+    trackCalendar("export_email_fail", { order_id: orderId, reason: e?.message || "network" });
+    return false;
   }
 }
 
@@ -1526,24 +1575,31 @@ async function deliverPaidDigital(order) {
 
 async function fulfillPaidDigitalOrder(order) {
   if (!order || order.kind !== "digital" || order.status !== "paid") return false;
-  if (order.export_path) return true;
-  for (let attempt = 0; attempt < 5; attempt++) {
-    const fresh = await supabase.from("calendar_orders").select("*").eq("id", order.id).maybeSingle();
-    if (fresh.data?.export_path) {
-      order.export_path = fresh.data.export_path;
-      return true;
-    }
+  const fresh = await supabase.from("calendar_orders").select("*").eq("id", order.id).maybeSingle();
+  if (fresh.data) Object.assign(order, fresh.data);
+  if (order.file_emailed_at && order.export_path) return true;
+  if (order.file_emailed_at && !order.export_path && !await hydrateDraftForOrder(order)) return false;
+  if (order.export_path && !order.file_emailed_at) {
+    return emailPaidExport(order.id);
+  }
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const again = await supabase.from("calendar_orders").select("*").eq("id", order.id).maybeSingle();
+    if (again.data) Object.assign(order, again.data);
+    if (order.file_emailed_at) return true;
     const hydrated = await hydrateDraftForOrder(order);
     if (!hydrated) {
-      await new Promise((r) => setTimeout(r, 500));
+      await new Promise((r) => setTimeout(r, 600));
       continue;
     }
-    const saved = await uploadPaidExport(order);
-    if (saved) {
-      await emailPaidExport(order.id);
-      return true;
+    const blob = await buildCalendarBlob(order);
+    if (!blob) {
+      await new Promise((r) => setTimeout(r, 600));
+      continue;
     }
-    await new Promise((r) => setTimeout(r, 700));
+    const mailed = await emailPaidExport(order.id, blob);
+    await uploadPaidExport(order, blob);
+    if (mailed) return true;
+    await new Promise((r) => setTimeout(r, 800));
   }
   return false;
 }
