@@ -645,7 +645,7 @@ function pickPhoto(template, slotId) {
 function renderCatalog() {
   draft.screen = "catalog";
   saveLocal();
-  const groups = [["variant1", "Вариант 1"], ["variant2", "Вариант 2"]];
+  const groups = [["variant2", "Вариант 2"], ["variant1", "Вариант 1"]];
   const rows = groups.map(([group, title]) => {
     const cards = templates.filter((item) => item.group === group).map((item) => `
       <button class="card" data-open="${item.id}">
